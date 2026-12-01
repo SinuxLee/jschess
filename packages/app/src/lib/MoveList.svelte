@@ -13,6 +13,11 @@
   let moves = $state<string[]>(['=== 开始 ===']);
   let selectedIndex = $state(0);
 
+  // 窄屏默认收起成一行摘要，点开才展开列表。
+  let winW = $state(typeof window === 'undefined' ? 1280 : window.innerWidth);
+  const narrow = $derived(winW <= 900);
+  let expanded = $state(false);
+
   /** 显示成 "12. H2E2"：n 为落子后的步数。 */
   function formatMoveText(mv: number, n: number): string {
     return `${n}. ${moveToIccs(mv).toUpperCase()}`;
@@ -49,11 +54,24 @@
   }
 </script>
 
-<div id="moves_container">
-  <div class="label">步骤</div>
+<svelte:window bind:innerWidth={winW} />
+
+<div id="moves_container" class:expanded>
+  <button
+    type="button"
+    class="moves-summary"
+    aria-expanded={expanded}
+    onclick={() => (expanded = !expanded)}
+  >
+    <span class="summary-title">棋谱</span>
+    <span class="summary-meta">第 {selectedIndex} 步 · 共 {moves.length - 1} 步</span>
+    <span class="summary-toggle">{expanded ? '收起' : '展开'}</span>
+  </button>
+
+  <div class="label label--desktop">步骤</div>
   <select
     id="selMoveList"
-    size="7"
+    size={narrow ? undefined : 7}
     bind:value={selectedIndex}
     onchange={onSelectChange}
   >
@@ -62,3 +80,54 @@
     {/each}
   </select>
 </div>
+
+<style>
+  .moves-summary {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    /* 收起态只留一行摘要，把棋盘下方的空间让出来 */
+    .label--desktop {
+      display: none;
+    }
+
+    .moves-summary {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 4px;
+      font-size: 14px;
+      font-family: inherit;
+      color: #555;
+      background: transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .summary-title {
+      font-weight: 600;
+      color: #333;
+    }
+
+    .summary-meta {
+      flex: 1;
+      text-align: left;
+      color: #888;
+    }
+
+    .summary-toggle {
+      color: #c41e3a;
+    }
+
+    #moves_container:not(.expanded) #selMoveList {
+      display: none;
+    }
+
+    #moves_container.expanded #selMoveList {
+      height: auto;
+      max-height: 40vh;
+    }
+  }
+</style>

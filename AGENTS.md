@@ -82,11 +82,16 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - 棋盘坐标系固定 521×577（`Board.svelte` 的 `BOARD_W/BOARD_H`），组件用 ResizeObserver
   量卡片尺寸后 `transform: scale()` 等比缩放，上限 1.37；改布局别动这两个常量和
   `public/images/*.gif` 的实际尺寸。
-- 响应式断点只有一个：`app.css` 里的 900px。桌面三栏（棋谱 / 棋盘 / 菜单），
-  窄屏堆叠且棋盘排最前、限高 72vh。改样式后至少在这两种宽度下各看一眼。
+- 响应式断点只有一个：`app.css` 里的 900px。桌面三栏（棋谱 / 棋盘 / 菜单）；
+  窄屏是另一套交互：顶部 `StatusBar`、可折叠 `MoveList`、固定底部 `ActionBar`、
+  设置走 `Controls` 的底部抽屉（`open` / `onClose`，由 App 传）。
+  改样式后至少在这两种宽度下各看一眼。
 - 棋盘卡片的高度来自 CSS（`height:100%` + `max-height` / `aspect-ratio`），
   不要用 JS 去设它的尺寸，否则会触发 ResizeObserver 的循环。
 - Svelte 5 的 `$state(store.state.x)` 只捕获初始值，要双向同步得配 `$effect` +
   `store.subscribe`，`Controls.svelte` 是现成范例。
 - `engine`、`ai` 是纯逻辑，不许碰 `window`/`document`/`localStorage`，边界脚本会拦。
 - 开局库只按 32 位 zobristKey 建索引，改 key 计算会连带打空整本库。
+- 对局结束后（`GameStore.isOver`，目前只有将死）`shouldAIMove()` 返回 false、
+  `applyHumanMove` 直接拒绝；悔棋/跳步会清掉该标志。新增终局类型（困毙、长将）
+  时记得一起维护，否则会在终局后继续向 Worker 索要着法。

@@ -85,6 +85,8 @@ export class GameStore {
   private _level: Level = 0;
   private _handicap: Handicap = 0;
   private _animated = true;
+  /** 已分胜负（当前实现只有将死）。true 时不再征询 AI，也不接受落子。 */
+  private _over = false;
 
   constructor(opts: GameStoreOptions) {
     this._ai = opts.ai;
@@ -124,8 +126,14 @@ export class GameStore {
     return computerFromMode(this._mode);
   }
 
+  /** 对局是否已结束（将死）。 */
+  get isOver(): boolean {
+    return this._over;
+  }
+
   /** True when the current side-to-move is the AI (including dual-AI). */
   shouldAIMove(): boolean {
+    if (this._over) return false;
     const c = this._computer;
     if (c === 2) return true;
     if (c === -1) return false;
@@ -149,6 +157,7 @@ export class GameStore {
     this._plies = 0;
     this._history = [];
     this._phase = GamePhase.IDLE;
+    this._over = false;
     this._bus.emit({ type: 'stateChanged', state: phaseLabel(this._phase) });
     this._bus.emit({ type: 'restart', fen: toFen(this._pos), wav: WAV.NEWGAME });
   }
@@ -159,7 +168,7 @@ export class GameStore {
   }
 
   async applyHumanMove(mv: number): Promise<boolean> {
-    if (this._phase !== GamePhase.IDLE) return false;
+    if (this._phase !== GamePhase.IDLE || this._over) return false;
 
     if (!this._isLegal(mv)) {
       this._bus.emit({ type: 'illegalAttempt', reason: 'illegal move', wav: WAV.ILLEGAL });
@@ -239,6 +248,7 @@ export class GameStore {
       this._history.pop();
     }
 
+    this._over = false;
     this._bus.emit({ type: 'retract', plies: this._plies });
   }
 
@@ -264,6 +274,7 @@ export class GameStore {
       this._plies++;
       this._history.push(mv);
     }
+    this._over = false;
     this._bus.emit({ type: 'retract', plies: this._plies });
   }
 
@@ -276,6 +287,7 @@ export class GameStore {
     if (this._pos.inCheck()) {
       const sideToMove = this._pos.sdPlayer as 0 | 1;
       if (this._isMated()) {
+        this._over = true;
         const winner: 0 | 1 = sideToMove === 0 ? 1 : 0;
         this._bus.emit({ type: 'mate', winner, wav: WAV.MATE });
       } else {

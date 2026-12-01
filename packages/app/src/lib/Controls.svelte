@@ -1,12 +1,10 @@
 <script lang="ts">
   /**
-   * Controls — 右侧菜单卡片。
+   * Controls — 对局设置面板。
+   * 桌面端是右侧卡片；窄屏（≤900px）变成底部抽屉，由 App 传入 open/onClose 控制。
    *
-   * 下拉框直接写回 GameStore 的 setter；「重新开始」走 App 传入的
-   * onRestart，让 App 能在电脑先走时补上第一手 AI 着法。
-   *
-   * 模式/让子变化要连带重开（与旧版行为一致）；
-   * 水平只影响 AI 思考时长；动画与音效是即时开关。
+   * 所有选项即时写回 store，但**不自动重开**：改「谁先走/让子」后需要自己点
+   * 重新开始才开新局。这样误触不会丢掉正在下的一盘棋。
    */
   import type { GameStore, AIMode, Handicap, Level } from '@jschess/game';
 
@@ -14,32 +12,31 @@
     store,
     onRestart,
     onToggleSound,
+    open = false,
+    onClose = () => {},
   }: {
     store: GameStore;
     onRestart: () => void;
     onToggleSound: (on: boolean) => void;
+    open?: boolean;
+    onClose?: () => void;
   } = $props();
 
-  // Initial values mirror the store's snapshot.
   let moveMode = $state<AIMode>(store.state.mode);
   let handicap = $state<Handicap>(store.state.handicap);
   let level = $state<Level>(store.state.level);
   let animated = $state(store.state.animated);
   let sound = $state(true);
 
-  // mounted 之前的首个 effect 不算用户操作，避免挂载时就重开一局。
-  let mounted = false;
+  // 窄屏用原生下拉代替 size 列表，省空间也不容易误触。
+  let winW = $state(typeof window === 'undefined' ? 1280 : window.innerWidth);
+  const narrow = $derived(winW <= 900);
+
   $effect(() => {
-    void moveMode;
-    void handicap;
-    if (!mounted) {
-      mounted = true;
-      return;
-    }
-    // 用户改了模式或让子：写回 store 并重开。
     store.setMode(moveMode);
+  });
+  $effect(() => {
     store.setHandicap(handicap);
-    onRestart();
   });
   $effect(() => {
     store.setLevel(level);
@@ -51,7 +48,7 @@
     onToggleSound(sound);
   });
 
-  // Keep local UI in sync if some other code path changes store settings.
+  // 设置被别处改动时同步 UI（例如悔棋后 store 回滚）。
   $effect(() => {
     const off = store.subscribe(() => {
       const s = store.state;
@@ -65,21 +62,39 @@
 
   function restart(): void {
     onRestart();
+    onClose();
   }
   function retract(): void {
     store.retract();
+    onClose();
   }
 </script>
 
-<div id="game_menu">
+<svelte:window bind:innerWidth={winW} />
+
+<div
+  id="game_menu"
+  class:open
+  role="dialog"
+  aria-label="对局设置"
+  aria-modal={open ? 'true' : undefined}
+>
+  <div class="sheet-head">
+    <span class="sheet-title">对局设置</span>
+    <button type="button" class="sheet-close" onclick={onClose} aria-label="关闭">✕</button>
+  </div>
+
   <div class="field">
     <div class="label">谁先走</div>
-    <select id="selMoveMode" size="4" bind:value={moveMode}>
+    <select id="selMoveMode" size={narrow ? undefined : 4} bind:value={moveMode}>
       <option value={0}>我先走</option>
       <option value={1}>电脑先走</option>
       <option value={2}>不用电脑</option>
       <option value={3}>双机对弈</option>
     </select>
+    {#if narrow}
+      <p class="hint">改完点「重新开始」开新局</p>
+    {/if}
   </div>
 
   <div class="field">
@@ -99,7 +114,7 @@
 
   <div class="field">
     <div class="label">电脑水平</div>
-    <select id="selLevel" size="3" bind:value={level}>
+    <select id="selLevel" size={narrow ? undefined : 3} bind:value={level}>
       <option value={0}>入门</option>
       <option value={1}>业余</option>
       <option value={2}>专业</option>
@@ -118,3 +133,53 @@
     </div>
   </div>
 </div>
+
+<style>
+  .sheet-head {
+    display: none;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px 8px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .sheet-close {
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+      color: #666;
+      background: #f2f2f2;
+      border-radius: 50%;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .hint {
+      display: block;
+      margin: -4px 0 10px;
+      font-size: 12px;
+      color: #999;
+    }
+
+    /* 抽屉里不再重复底部操作栏已有的按钮 */
+    .field--actions {
+      display: none;
+    }
+  }
+</style>

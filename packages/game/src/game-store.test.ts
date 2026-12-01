@@ -27,6 +27,42 @@ function buildStore(): { store: GameStore; transport: AlwaysMv } {
 }
 
 describe('GameStore', () => {
+  it('将死后 isOver 为 true，且不再要求 AI 走子', async () => {
+    // 车在 i9，走 i9→g9 将死黑将（唯一杀着）
+    const transport = new AlwaysMv(0);
+    const store = new GameStore({
+      ai: new AIWorkerClient(transport),
+      initialFen: '3k1R3/9/9/9/9/9/9/9/9/3K5 w - - 0 1',
+      mode: 0,
+    });
+    const types: string[] = [];
+    store.subscribe((e) => types.push(e.type));
+
+    const ok = await store.applyHumanMove(13880);
+    expect(ok).toBe(true);
+    expect(types).toContain('mate');
+    expect(store.isOver).toBe(true);
+    expect(store.shouldAIMove()).toBe(false);
+
+    // 终局后既不能再落子，也不会被 AI 接管
+    expect(store.shouldAIMove()).toBe(false);
+    await store.triggerAIResponse();
+    expect(store.state.phase).toBe(GamePhase.IDLE);
+  });
+
+  it('悔棋后对局重新可继续', async () => {
+    const store = new GameStore({
+      ai: new AIWorkerClient(new AlwaysMv(0)),
+      initialFen: '3k1R3/9/9/9/9/9/9/9/9/3K5 w - - 0 1',
+      mode: 0,
+    });
+    await store.applyHumanMove(13880);
+    expect(store.isOver).toBe(true);
+    store.retract();
+    expect(store.isOver).toBe(false);
+    expect(store.state.plies).toBe(0);
+  });
+
   it('starts in IDLE on the initial FEN', () => {
     const { store } = buildStore();
     expect(store.state.phase).toBe(GamePhase.IDLE);

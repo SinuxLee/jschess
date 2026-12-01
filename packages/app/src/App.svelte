@@ -17,9 +17,13 @@
   import MoveList from './lib/MoveList.svelte';
   import Controls from './lib/Controls.svelte';
   import Toast from './lib/Toast.svelte';
+  import StatusBar from './lib/StatusBar.svelte';
+  import ActionBar from './lib/ActionBar.svelte';
 
   let store = $state<GameStore | null>(null);
   let audio = $state<AudioPlayer | null>(null);
+  /** 窄屏设置抽屉是否打开（桌面端由 CSS 忽略该状态）。 */
+  let settingsOpen = $state(false);
 
   onMount(() => {
     const transport = new WorkerTransport();
@@ -32,7 +36,8 @@
     const off = s.subscribe((e: GameEvent) => {
       if (e.type === 'stateChanged' && e.state === 'idle') {
         if (s.shouldAIMove()) {
-          void s.triggerAIResponse();
+          // 失败时 store 已把状态回滚到 IDLE，这里只吞掉拒绝，避免未捕获异常。
+          void s.triggerAIResponse().catch(() => {});
         }
       }
     });
@@ -42,6 +47,12 @@
       audio?.close();
       ai.close();
     };
+  });
+
+  // 抽屉打开时锁住页面滚动，避免背景跟着动。
+  $effect(() => {
+    document.body.classList.toggle('sheet-open', settingsOpen);
+    return () => document.body.classList.remove('sheet-open');
   });
 
   function onRestart(): void {
@@ -54,14 +65,35 @@
 
 <div id="game_root">
   <div id="game_title">中国象棋</div>
-  <div id="game_zone">
-    {#if store}
+
+  {#if store}
+    <StatusBar {store} />
+
+    <div id="game_zone">
       <MoveList {store} />
       <Board {store} />
-      <Controls {store} {onRestart} {onToggleSound} />
-      <Toast {store} />
-    {:else}
-      <div>Loading…</div>
-    {/if}
-  </div>
+      <Controls
+        {store}
+        {onRestart}
+        {onToggleSound}
+        open={settingsOpen}
+        onClose={() => (settingsOpen = false)}
+      />
+    </div>
+
+    <ActionBar {store} {onRestart} onOpenSettings={() => (settingsOpen = true)} />
+
+    <button
+      type="button"
+      class="sheet-backdrop"
+      class:open={settingsOpen}
+      aria-label="关闭设置"
+      tabindex={settingsOpen ? 0 : -1}
+      onclick={() => (settingsOpen = false)}
+    ></button>
+
+    <Toast {store} />
+  {:else}
+    <div class="loading">加载中…</div>
+  {/if}
 </div>

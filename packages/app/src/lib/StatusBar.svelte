@@ -1,0 +1,79 @@
+<script lang="ts">
+  /**
+   * StatusBar — 窄屏顶部的局面状态条：轮到谁、第几步、AI 是否在思考。
+   * 桌面端隐藏（由 app.css 控制），桌面信息密度交给棋盘和棋谱卡。
+   */
+  import type { GameStore } from '@jschess/game';
+
+  const { store }: { store: GameStore } = $props();
+
+  let snap = $state(store.state);
+
+  $effect(() => {
+    const off = store.subscribe(() => {
+      snap = store.state;
+    });
+    return off;
+  });
+</script>
+
+<div id="mobile_status">
+  <span class="turn">
+    <i class="dot" class:black={snap.sideToMove === 'BLACK'}></i>
+    {snap.sideToMove === 'RED' ? '红方走' : '黑方走'}
+  </span>
+  <span class="sep">·</span>
+  <span class="plies">第 {snap.plies} 步</span>
+  {#if snap.phase === 'THINKING'}
+    <span class="thinking">AI 思考中…</span>
+  {/if}
+</div>
+
+<style>
+  #mobile_status {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    #mobile_status {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: center;
+      font-size: 14px;
+      color: #555;
+      padding: 2px 0 6px;
+    }
+  }
+
+  .turn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+    color: #333;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #c41e3a;
+    box-shadow: 0 0 0 2px rgba(196, 30, 58, 0.15);
+  }
+
+  .dot.black {
+    background: #333;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  }
+
+  .sep {
+    color: #bbb;
+  }
+
+  .thinking {
+    margin-left: 4px;
+    color: #c41e3a;
+  }
+</style>

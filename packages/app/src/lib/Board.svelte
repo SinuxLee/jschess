@@ -227,7 +227,7 @@
   }
 
   async function onCellClick(sq: number): Promise<void> {
-    if (phase !== 'IDLE') return;
+    if (phase !== 'IDLE' || store.isOver) return;
     // Dual-AI or it is computer's turn — humans may not interact.
     if (computer === 2) return;
     if (computer === pos.sdPlayer) return;
