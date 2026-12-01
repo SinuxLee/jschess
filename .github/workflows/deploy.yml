@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+  # 手动重新部署：Actions 页面点 "Run workflow"，或在 Pages 挂掉时兜底。
+  workflow_dispatch:
 
 concurrency:
   group: pages

@@ -67,24 +67,6 @@
         "vitest": "^2.1.5",
       },
     },
-    "tools/book-extractor": {
-      "name": "@jschess/tool-book-extractor",
-      "version": "0.0.0",
-      "devDependencies": {
-        "typescript": "^5.5.4",
-      },
-    },
-    "tools/book-parity-test": {
-      "name": "@jschess/tool-book-parity-test",
-      "version": "0.0.0",
-      "dependencies": {
-        "@jschess/ai": "workspace:*",
-      },
-      "devDependencies": {
-        "typescript": "^5.5.4",
-        "vitest": "^2.1.9",
-      },
-    },
     "tools/headless-battle": {
       "name": "@jschess/tool-headless-battle",
       "version": "0.0.0",
@@ -220,10 +202,6 @@
     "@jschess/engine": ["@jschess/engine@workspace:packages/engine"],
 
     "@jschess/game": ["@jschess/game@workspace:packages/game"],
-
-    "@jschess/tool-book-extractor": ["@jschess/tool-book-extractor@workspace:tools/book-extractor"],
-
-    "@jschess/tool-book-parity-test": ["@jschess/tool-book-parity-test@workspace:tools/book-parity-test"],
 
     "@jschess/tool-headless-battle": ["@jschess/tool-headless-battle@workspace:tools/headless-battle"],
 
