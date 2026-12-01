@@ -4,6 +4,7 @@ import tseslint from 'typescript-eslint';
 import importPlugin from 'eslint-plugin-import';
 import sveltePlugin from 'eslint-plugin-svelte';
 import svelteParser from 'svelte-eslint-parser';
+import globals from 'globals';
 
 export default [
   js.configs.recommended,
@@ -69,10 +70,11 @@ export default [
     plugins: { svelte: sveltePlugin },
     languageOptions: {
       parser: svelteParser,
-      parserOptions: { parser: tseslint.parser }
+      parserOptions: { parser: tseslint.parser },
+      globals: { ...globals.browser }
     }
   },
   {
-    ignores: ['**/dist/**', '**/node_modules/**', 'legacy/**', '**/*.test.ts']
+    ignores: ['**/dist/**', '**/node_modules/**', '**/*.test.ts']
   }
 ];
