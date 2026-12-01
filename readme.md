@@ -18,7 +18,8 @@
 
 ## 开发
 
-需要 Bun 1.3（版本见 `package.json` 的 `packageManager`）。
+需要 Bun 1.3（版本见 `package.json` 的 `packageManager`）；Node 26 只用于编辑器工具链，
+构建与测试都由 Bun 执行。
 
 ```bash
 bun install

@@ -13,7 +13,8 @@ https://sinuxlee.github.io/jschess/
 
 ## 命令
 
-Bun 版本锁在 `package.json` 的 `packageManager`（1.3.x），CI 从同一处读取。
+Bun 版本锁在 `package.json` 的 `packageManager`（1.3.x），CI 从同一处读取；
+Node 版本是 26（`.nvmrc` / `engines`），只给编辑器和工具链用，构建与测试都跑在 Bun 上。
 
 ```bash
 bun install                 # 装依赖，会校验 bun.lock
