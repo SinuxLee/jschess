@@ -1,6 +1,5 @@
 /**
- * Alpha-beta search engine.
- * Ported from legacy/js/ai/search.js.
+ * Alpha-beta 搜索引擎。
  *
  * Uses iterative deepening, transposition table, null-move pruning,
  * move ordering (hashMove > MVV captures > killers > history), and

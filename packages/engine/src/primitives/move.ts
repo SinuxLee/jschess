@@ -1,7 +1,6 @@
 /**
  * Move encoding: packed 16-bit integer `src | (dst << 8)`.
- * 0 = MOVE_NONE (no move).
- * Ported from legacy/js/core/move.js.
+ * 0 = MOVE_NONE（无着法）。
  */
 import { type Move, type Square } from './constants';
 import { mirrorSq, sqToIccs } from './coords';

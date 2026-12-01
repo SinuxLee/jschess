@@ -13,9 +13,7 @@
  *   - Evaluation scalar → `../rules/evaluate`
  *   - FEN I/O           → `../rules/fen`
  *
- * Ported from legacy/js/engine/position.js. The only semantic change is
- * `squares` being a `Uint8Array(256)` instead of `number[]`; piece codes
- * never exceed 22, which fits in a single byte.
+ * `squares` 用 `Uint8Array(256)`：棋子编码最大 22，单字节足够。
  */
 import { DYNAMIC_CHESS_VALUE } from '../primitives/tables';
 import { ZOBRIST, zobristPcIdx } from '../primitives/zobrist';

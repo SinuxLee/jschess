@@ -1,6 +1,5 @@
 /**
- * Move ordering for alpha-beta search.
- * Ported from legacy/js/ai/movesort.js.
+ * alpha-beta 的着法排序。
  *
  * Priority (high → low):
  *   1. hashMove         — transposition-table best

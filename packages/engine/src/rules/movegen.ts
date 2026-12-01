@@ -1,6 +1,5 @@
 /**
- * Move generation & check detection (pure functions).
- * Ported from legacy/js/engine/movegen.js.
+ * 着法生成与将军判定（纯函数）。
  *
  * `generateMoves` produces pseudo-legal moves; `Position.makeMove` filters
  * self-check. `isChecked` is used both for the self-check filter and for

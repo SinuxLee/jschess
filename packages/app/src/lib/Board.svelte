@@ -1,15 +1,13 @@
 <!--
-  Board.svelte — 521×577 legacy coordinate system.
-  Geometry constants mirror legacy/js/ui.js exactly; scale:1.37 is applied
-  at the #container level in app.css, so all math here stays in 521×577.
+  Board.svelte — 521×577 的坐标系。
+  几何常量按 521×577 手工还原；缩放比例 1.37 由 app.css 在 #container
+  统一施加，所以这里的计算始终在 521×577 的坐标系内。
 
-  Per-piece reactivity: pieces are rendered as a keyed list so Svelte keeps
-  the same <img> element across frames — this is required for fakeAnimation
-  to translate one element smoothly; re-keying per tick would snap.
+  棋子按 key 渲染成列表，Svelte 才会在动画帧之间复用同一个 <img>
+  ——走子动画靠平移该元素实现，每帧重新 key 会导致位置跳变。
 
-  Flip: when the human plays black (computer === 0), the board is rendered
-  from black's perspective. All read/write of `squares` stays in the engine's
-  frame; only display translation uses flipSq.
+  翻转：人类执黑（computer === 0）时从黑方视角渲染。squares 的读写始终
+  用引擎坐标系，只有显示层过 flipSq。
 -->
 <script lang="ts">
   import type { GameStore } from '@jschess/game';
@@ -79,10 +77,6 @@
       return;
     }
     if (e.type === 'moveApplied') {
-      if (e.mv === 0) {
-        // Legacy retract sentinel — covered by 'retract' branch above.
-        return;
-      }
       if (animated) await runMoveAnimation(e.mv);
       fen = store.state.fen;
       lastMotion = e.mv;

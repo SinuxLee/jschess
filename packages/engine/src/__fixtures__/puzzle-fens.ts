@@ -1,11 +1,6 @@
 /**
- * Tactical-position FENs ported verbatim from legacy/js/test.js (`puzzleList`).
- *
- * These are NOT mate-in-1 positions. The legacy test uses this list as a
- * generic fixture for brute-force legal-move counting (perft-style), and
- * we preserve that purpose. Task 21 (perft) is our engine-correctness gate;
- * this fixture is available for future regression tests that need a
- * diverse, complex set of mid/end-game positions.
+ * 中残局战术 FEN 集，用于需要复杂局面的回归测试（暴力数合法着法等）。
+ * 这些不是一步杀排局，别拿来做杀法断言。
  */
 export const PUZZLE_FENS: readonly string[] = Object.freeze([
   '9/2Cca4/3k1C3/4P1p2/4N1b2/4R1r2/4c1n2/3p1n3/2rNK4/9 w',

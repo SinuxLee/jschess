@@ -1,18 +1,14 @@
 <script lang="ts">
   /**
-   * Controls — right-side menu card (legacy #game_menu).
+   * Controls — 右侧菜单卡片。
    *
-   * UI inputs drive GameStore setters directly. The restart button goes
-   * through the provided `onRestart` callback so App orchestrator can
-   * trigger the first AI move if computer-plays-first.
+   * 下拉框直接写回 GameStore 的 setter；「重新开始」走 App 传入的
+   * onRestart，让 App 能在电脑先走时补上第一手 AI 着法。
    *
-   * Wiring mirrors legacy game.js:
-   *   selMoveMode/selHandicap changes call onClickRestart
-   *   selLevel change updates AI thinking time (via store.setLevel)
-   *   chkAnimated / chkSound toggle GameAudio / animation flags.
+   * 模式/让子变化要连带重开（与旧版行为一致）；
+   * 水平只影响 AI 思考时长；动画与音效是即时开关。
    */
   import type { GameStore, AIMode, Handicap, Level } from '@jschess/game';
-  import type { GameEvent } from '@jschess/engine';
 
   const {
     store,
@@ -31,18 +27,16 @@
   let animated = $state(store.state.animated);
   let sound = $state(true);
 
-  // Track whether the user has interacted, so initial effects don't trigger
-  // a restart when the component first mounts.
+  // mounted 之前的首个 effect 不算用户操作，避免挂载时就重开一局。
   let mounted = false;
   $effect(() => {
-    // Touch values so Svelte registers deps; but also allow future changes.
     void moveMode;
     void handicap;
     if (!mounted) {
       mounted = true;
       return;
     }
-    // Mode or handicap changed by the user -> mirror legacy onClickRestart.
+    // 用户改了模式或让子：写回 store 并重开。
     store.setMode(moveMode);
     store.setHandicap(handicap);
     onRestart();
@@ -59,7 +53,7 @@
 
   // Keep local UI in sync if some other code path changes store settings.
   $effect(() => {
-    const off = store.subscribe((_e: GameEvent) => {
+    const off = store.subscribe(() => {
       const s = store.state;
       if (moveMode !== s.mode) moveMode = s.mode;
       if (handicap !== s.handicap) handicap = s.handicap;

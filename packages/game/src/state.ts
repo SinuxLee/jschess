@@ -1,18 +1,17 @@
 /**
- * State machine phases for a match. Matches the legacy state machine in
- * legacy/js/board.js exactly.
+ * 对局状态机的阶段与合法转移。
  *
- *   IDLE       — waiting for human to select a piece and a destination
- *   ANIMATING  — a move is currently being animated
- *   THINKING   — the AI is searching
+ *   IDLE      等待人类选子与落点
+ *   ANIMATING 正在播放走子动画
+ *   THINKING  AI 正在搜索
  *
- * Legal transitions:
- *   IDLE      → ANIMATING (human picks a move)
- *   IDLE      → THINKING  (AI to move)
- *   ANIMATING → IDLE      (animation finished; human turn)
- *   ANIMATING → THINKING  (animation finished; AI's turn)
- *   THINKING  → ANIMATING (AI chose a move)
- *   THINKING  → IDLE      (AI request failed / returned illegal move — rollback)
+ * 合法转移：
+ *   IDLE      → ANIMATING 人类走子
+ *   IDLE      → THINKING  轮到 AI
+ *   ANIMATING → IDLE      动画结束，轮到人类
+ *   ANIMATING → THINKING  动画结束，轮到 AI
+ *   THINKING  → ANIMATING AI 给出着法
+ *   THINKING  → IDLE      AI 请求失败/返回非法着法，回滚
  */
 export const GamePhase = Object.freeze({
   IDLE: 'IDLE',

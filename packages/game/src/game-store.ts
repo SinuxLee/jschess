@@ -1,18 +1,7 @@
 /**
- * GameStore — central match orchestrator.
- *
- * Responsibilities:
- *   - Own a mutable Position.
- *   - Maintain the state machine phase (IDLE / ANIMATING / THINKING).
- *   - Track ply count + full move history (for jump-to-ply).
- *   - Emit GameEvents on every transition so presentation/audio
- *     layers react without reaching into internals.
- *   - Drive the AIWorkerClient when it's the AI's turn.
- *   - Own match-level preferences (mode / level / handicap / animated)
- *     so UI controls are purely declarative.
- *
- * NOT responsible for: rendering, audio playback, worker lifecycle,
- * view-specific coordinate transforms.
+ * GameStore — 对局编排：持有 Position、驱动 IDLE/ANIMATING/THINKING 状态机、
+ * 记录历史、向 AI 请求着法，并把一切变化以 GameEvent 广播出去。
+ * 渲染、音效、Worker 生命周期由 app 层订阅事件自行处理。
  */
 import {
   Position,
@@ -32,10 +21,7 @@ import { AIWorkerClient } from './ai-client/worker-client';
 const INITIAL_FEN =
   'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
 
-/**
- * Four startup positions matching legacy's handicap menu.
- * Index aligns with Handicap enum: 0=none, 1=left-horse, 2=both-horses, 3=nine-piece.
- */
+/** 开局 FEN，下标与 Handicap 对应：0=不让子 1=让左马 2=让双马 3=让九子。 */
 export const STARTUP_FEN: readonly [string, string, string, string] = [
   'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1',
   'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKAB1R w - - 0 1',
@@ -54,11 +40,11 @@ function phaseLabel(phase: GamePhase): StateLabel {
 }
 
 /**
- * Maps legacy mode index → `computer` (which side the AI plays):
- *   0 "我先走"   → 1 (AI plays black)
- *   1 "电脑先走" → 0 (AI plays red; board flips in UI)
- *   2 "不用电脑" → -1 (no AI)
- *   3 "双机对弈" → 2 (AI plays both sides)
+ * 模式下标 → AI 执哪一方：
+ *   0 我先走   → 1（AI 执黑）
+ *   1 电脑先走 → 0（AI 执红，UI 翻转棋盘）
+ *   2 不用电脑 → -1
+ *   3 双机对弈 → 2（两侧都由 AI 走）
  */
 function computerFromMode(mode: AIMode): -1 | 0 | 1 | 2 {
   switch (mode) {
@@ -234,9 +220,8 @@ export class GameStore {
   }
 
   /**
-   * Retract the last human ply. If the AI is the next mover (i.e. the AI just
-   * replied after the human's last move), undo BOTH plies so the human can
-   * re-try their move. Mirrors legacy board.js retract().
+   * 悔棋。若悔完轮到 AI（说明 AI 刚应过一手），再退一步，
+   * 让人类回到自己上一步之前重新选择。
    */
   retract(): void {
     if (this._plies === 0) return;
@@ -255,8 +240,6 @@ export class GameStore {
     }
 
     this._bus.emit({ type: 'retract', plies: this._plies });
-    // Legacy mv=0 sentinel for MoveList consumers still using the old pattern.
-    this._bus.emit({ type: 'moveApplied', mv: 0, capture: false, wav: WAV.MOVE });
   }
 
   /**
@@ -282,7 +265,6 @@ export class GameStore {
       this._history.push(mv);
     }
     this._bus.emit({ type: 'retract', plies: this._plies });
-    this._bus.emit({ type: 'moveApplied', mv: 0, capture: false, wav: WAV.MOVE });
   }
 
   // --- private -----------------------------------------------------------

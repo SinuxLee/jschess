@@ -1,8 +1,6 @@
 /**
- * Static lookup tables ported verbatim from legacy/js/core/tables.js.
+ * 静态查表数据。数值被评估与着法生成依赖，改动会直接改变棋力与走法。
  */
-
-
 
 /**
  * @description 棋子动态估值表

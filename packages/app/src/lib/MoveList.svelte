@@ -1,12 +1,7 @@
 <script lang="ts">
   /**
-   * MoveList — legacy-parity move record. A <select size="7"> whose options
-   * list every half-move ply. Clicking an option jumps the engine back to
-   * that ply via store.jumpToPly(), mirroring legacy onRecordListChange.
-   *
-   * Move text format matches legacy addMove():
-   *   red move    "   N. <iccs>"  (3-space prefix when N < 100)
-   *   black reply " <iccs>"        (4-space prefix, trailing dots)
+   * MoveList — 着法记录。<select size="7"> 列出每一步半回合，
+   * 选中某项即通过 store.jumpToPly() 把局面回退到该步之后。
    */
   import type { GameStore } from '@jschess/game';
   import type { GameEvent } from '@jschess/engine';
@@ -14,16 +9,13 @@
 
   const { store }: { store: GameStore } = $props();
 
-  /** Each entry is one ply's display text. moves[0] is the "start" placeholder. */
+  /** 每项是一步棋的显示文本，moves[0] 是开局占位。 */
   let moves = $state<string[]>(['=== 开始 ===']);
   let selectedIndex = $state(0);
 
-  /** side-to-move BEFORE the move was applied (0=red, 1=black). */
-  function formatMoveText(mv: number, redMovedIndex: number): string {
-    const iccs = moveToIccs(mv).toUpperCase();
-    // redMovedIndex is 0-based ply count after red plays; show ` 1. a2a3` style
-    // For red: "{num}. {iccs}". For black: "   {iccs}" to align as second col.
-    return `${redMovedIndex}. ${iccs}`;
+  /** 显示成 "12. H2E2"：n 为落子后的步数。 */
+  function formatMoveText(mv: number, n: number): string {
+    return `${n}. ${moveToIccs(mv).toUpperCase()}`;
   }
 
   $effect(() => {
@@ -34,18 +26,15 @@
         return;
       }
       if (e.type === 'retract') {
-        // Truncate moves to match remaining plies (+1 for start marker).
+        // 截断到剩余步数（+1 是开局占位）。
         moves = moves.slice(0, e.plies + 1);
         selectedIndex = moves.length - 1;
         return;
       }
-      if (e.type === 'moveApplied' && e.mv !== 0) {
-        // Derive "N." counter: plies count after the move -> store.state.plies.
-        const n = store.state.plies;
-        moves = [...moves, formatMoveText(e.mv, n)];
+      if (e.type === 'moveApplied') {
+        moves = [...moves, formatMoveText(e.mv, store.state.plies)];
         selectedIndex = moves.length - 1;
       }
-      // moveApplied mv=0 legacy sentinel already covered by 'retract' branch above.
     });
     return off;
   });

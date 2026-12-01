@@ -1,6 +1,5 @@
 /**
- * Transposition table.
- * Ported from legacy/js/ai/hashtable.js.
+ * 置换表。
  *
  * Design: six parallel typed arrays indexed by `key & HASH_MASK`, so each slot
  * is {key, lock, depth, flag, vl, mv}. Depth-preferred replacement keeps the

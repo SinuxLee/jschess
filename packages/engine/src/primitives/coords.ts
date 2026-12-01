@@ -1,8 +1,7 @@
 /**
  * Board coordinate helpers.
  * Internal board is a 16×16 array. Legal squares: y in [3..12], x in [3..11].
- * sq = (y << 4) | x.
- * Ported verbatim from legacy/js/core/coords.js.
+ * sq = (y << 4) | x。
  */
 import { Range, Color, type Square } from './constants';
 

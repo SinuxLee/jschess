@@ -1,10 +1,8 @@
 /**
  * Zobrist hashing for positions.
  * RC4-derived random stream generates keyTable/lockTable.
- * pcIdx mapping: red 8..14 → 0..6, black 16..22 → 7..13.
- * Ported verbatim from legacy/js/core/zobrist.js so that the output is
- * bit-identical across Node and browser runtimes (enforced by the
- * companion golden-value test).
+ * pcIdx 映射：红 8..14 → 0..6，黑 16..22 → 7..13。
+ * 取值必须跨运行时位精确，由 zobrist.golden.test.ts 锁定。
  */
 
 class RC4 {
@@ -57,7 +55,7 @@ function buildZobristTables(): ZobristTables {
   const rc4 = new RC4([0]);
 
   const playerKey = rc4.nextLong();
-  rc4.nextLong(); // skip — matches legacy sequence
+  rc4.nextLong(); // 跳过，保持与 golden 值一致的序列
   const playerLock = rc4.nextLong();
 
   const keyTable: number[][] = [];
@@ -68,7 +66,7 @@ function buildZobristTables(): ZobristTables {
     const locks: number[] = [];
     for (let j = 0; j < 256; j++) {
       keys.push(rc4.nextLong());
-      rc4.nextLong(); // skip — matches legacy sequence
+      rc4.nextLong(); // 跳过，保持与 golden 值一致的序列
       locks.push(rc4.nextLong());
     }
     keyTable.push(keys);

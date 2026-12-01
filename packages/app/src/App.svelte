@@ -1,15 +1,12 @@
 <script lang="ts">
   /**
-   * App — top-level orchestrator. Owns the GameStore/AI/AudioPlayer lifecycle
-   * and glues Controls ↔ Store ↔ Board/MoveList/Toast together.
+   * App — 顶层编排：持有 GameStore / AIWorkerClient / AudioPlayer 的生命周期，
+   * 把 Controls ↔ Store ↔ Board/MoveList/Toast 串起来。
    *
-   * Key behaviors beyond simple mounting:
-   *   - onRestart() calls store.restart() (no window.reload) so state, FEN,
-   *     and history clear without reloading Vite/worker.
-   *   - After each human move, if the store says it's AI's turn, trigger
-   *     AI reply (matches legacy board.response()).
-   *   - After restart, if computer plays first (red or dual-AI), kick off
-   *     first AI move on IDLE transition.
+   * 两个关键行为：
+   *   - 每次回到 IDLE 且轮到 AI（含双机对弈）就补一手 AI 着法，这样人类走子、
+   *     重开、悔棋都不需要在各处单独触发。
+   *   - onRestart 走 store.restart()，不重载页面，Worker 和状态都复用。
    */
   import { onMount } from 'svelte';
   import { GameStore, AIWorkerClient } from '@jschess/game';
@@ -31,12 +28,10 @@
     store = s;
     audio = new AudioPlayer(s);
 
-    // AI response orchestration: whenever the store returns to IDLE and the
-    // current side matches `computer` (or dual-AI), request the next move.
+    // 回到 IDLE 且轮到 AI 就补一手；不等待结果，失败时 store 已自行回滚。
     const off = s.subscribe((e: GameEvent) => {
       if (e.type === 'stateChanged' && e.state === 'idle') {
         if (s.shouldAIMove()) {
-          // Fire-and-forget; errors already roll state back to IDLE.
           void s.triggerAIResponse();
         }
       }

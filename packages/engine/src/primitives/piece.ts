@@ -2,7 +2,6 @@
  * Piece encoding.
  * 0 = empty, 8..14 = red pieces, 16..22 = black pieces.
  * Low 3 bits = PieceType. Side tag = 8 (red) or 16 (black).
- * Ported from legacy/js/core/piece.js.
  */
 import { Color, PieceType } from './constants';
 

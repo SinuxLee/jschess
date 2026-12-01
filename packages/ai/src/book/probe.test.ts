@@ -12,10 +12,8 @@ describe('probeBook', () => {
   });
 
   it('returns a stored move when a position matches a known book key', async () => {
-    // The book was orphaned in legacy (never probed) so its keys do not
-    // naturally land on positions we can produce via fromFen. To exercise
-    // the probe machinery we craft a Position whose zobristKey matches a
-    // known book key by poking the field directly — valid only in a test.
+    // 库里的键无法自然由 fromFen 复现，这里直接把 position 的 zobristKey
+    // 改成已知的库键来验证探测逻辑——仅测试可用。
     resetProbeRng(1);
     const book = await loadBook();
     const firstKey = book.keys().next().value as number;

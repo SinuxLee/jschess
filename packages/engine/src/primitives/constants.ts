@@ -1,6 +1,5 @@
 /**
- * Chess primitives and search constants.
- * Numeric values preserved bit-for-bit from legacy/js/core/constants.js.
+ * 棋子编码与搜索常量。数值被置换表与评估表依赖，不要改动既有取值。
  */
 
 export enum PieceType {

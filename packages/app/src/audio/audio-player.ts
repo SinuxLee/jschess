@@ -1,20 +1,19 @@
 /**
- * AudioPlayer: bridges GameStore's GameEvent stream to browser audio.
- * Subscribes in constructor, unsubscribes in close(). Playback failures
- * (autoplay policy, missing file) are swallowed — audio is cosmetic.
+ * AudioPlayer：把 GameStore 的事件流桥接到浏览器音频。
+ * 构造时订阅，close() 时退订。播放失败（自动播放策略、文件缺失）直接吞掉，
+ * 音效只是装饰。
  *
- * Event → sound mapping mirrors legacy game.js / board.js:
- *   moveApplied (mv!=0)  capture ? CAPTURE : MOVE
- *   moveApplied (mv==0)  (retract sentinel — handled by 'retract' event)
- *   capture              CAPTURE
- *   check                CHECK
- *   mate                 MATE
- *   draw                 DRAW
- *   illegalAttempt       ILLEGAL
- *   restart              NEWGAME
- *   select               CLICK
- *   retract              MOVE     (short feedback cue)
- *   stateChanged         (silent)
+ * 事件 → 音效：
+ *   moveApplied     capture ? CAPTURE : MOVE
+ *   capture         CAPTURE
+ *   check           CHECK
+ *   mate            MATE
+ *   draw            DRAW
+ *   illegalAttempt  ILLEGAL
+ *   restart         NEWGAME
+ *   select          CLICK
+ *   retract         MOVE
+ *   stateChanged    静音
  */
 import { WAV, type GameEvent, type WavId } from '@jschess/engine';
 import type { GameStore } from '@jschess/game';
@@ -40,7 +39,6 @@ export class AudioPlayer {
     if (!this._enabled) return;
     switch (e.type) {
       case 'moveApplied':
-        if (e.mv === 0) return; // retract sentinel handled via 'retract' event
         this._play(e.capture ? WAV.CAPTURE : WAV.MOVE);
         return;
       case 'capture':

@@ -2,16 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { ZOBRIST, zobristPcIdx } from './zobrist';
 
 /**
- * Zobrist golden-value test. Pins the RC4-derived hash tables bit-exactly
- * against what the legacy JS code generated. If this fails after any edit
- * to zobrist.ts, transposition-table identity between Node and browser has
- * been broken — do NOT ship.
+ * Zobrist 取值快照测试。锁死 RC4 派生的哈希表，任何对 zobrist.ts 的改动
+ * 只要让这里变红，就说明 Node 与浏览器算出的键不再一致，置换表会失效。
  *
- * The values below come from running:
- *   node --input-type=module -e "
- *     import { ZOBRIST } from './legacy/js/core/zobrist.js';
- *     console.log(ZOBRIST.playerKey, ...);"
- * on macOS Node v22 — captured 2026-04-30.
+ * 期望值于 2026-04-30 用 Node v22 对迁移前实现采样得到。
  */
 describe('zobrist — golden values (cross-runtime determinism)', () => {
   it('scalar keys', () => {

@@ -19,7 +19,7 @@ import {
 } from './constants';
 
 describe('constants', () => {
-  it('PieceType enum matches legacy numeric encoding', () => {
+  it('PieceType 的数值编码保持不变', () => {
     expect(PieceType.KING).toBe(0);
     expect(PieceType.ADVISOR).toBe(1);
     expect(PieceType.BISHOP).toBe(2);
@@ -41,7 +41,7 @@ describe('constants', () => {
     expect(Range.RIGHT).toBe(11);
   });
 
-  it('MATE_VALUE / BAN_VALUE / WIN_VALUE / DRAW_VALUE match legacy', () => {
+  it('MATE_VALUE / BAN_VALUE / WIN_VALUE / DRAW_VALUE 取值不变', () => {
     expect(MATE_VALUE).toBe(10000);
     expect(BAN_VALUE).toBe(9900);
     expect(WIN_VALUE).toBe(9800);
@@ -69,7 +69,7 @@ describe('constants', () => {
     expect(FEN_PIECE[16]).toBe('k');
   });
 
-  it('move-generation deltas are the legacy values', () => {
+  it('着法生成增量取固定值', () => {
     expect(KING_DELTA).toEqual([-16, -1, 1, 16]);
     expect(ADVISOR_DELTA).toEqual([-17, -15, 15, 17]);
     expect(KNIGHT_DELTA).toEqual([

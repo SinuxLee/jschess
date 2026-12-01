@@ -1,11 +1,8 @@
 /**
- * Book probing: weighted-random move selection.
+ * 开局库探测：在命中项里按权重随机选一个着法。
  *
- * The legacy engine didn't use the zobristLock at all (collisions on the low
- * 32 bits are rare but possible). Our port is strict: we require the caller
- * to have loaded the book via loadBook() keyed by zobristKey only. A future
- * enhancement can promote the book format to 64-bit keys; for now we match
- * legacy behaviour exactly so the parity test passes.
+ * 库只按 32 位 zobristKey 建索引，不参与 zobristLock，低 32 位碰撞理论
+ * 上可能撞库；升级成 64 位键需要同时改 book.json 与 loader。
  */
 import { MOVE_NONE, type Position } from '@jschess/engine';
 import { loadBook } from './loader';

@@ -1,13 +1,9 @@
 /**
- * Headless self-play harness. Drives @jschess/ai Search on both sides
- * of a fresh board until checkmate, stalemate, or ply limit. Validates
- * end-to-end wiring (Position + movegen + Search + make/undo) without
- * any DOM dependency.
+ * 无头自对弈。双方都由 @jschess/ai 驱动，下到将死/无着/步数上限为止，
+ * 用来验证 Position + movegen + Search + 悔棋这条链路在无 DOM 环境下能跑通。
  *
- * Not a parity proof vs the legacy engine: neither engine is
- * deterministic (no seeded RNG in the search), so games may diverge.
- * Perft (Task 21) and the Phase 5 line-for-line review give us parity;
- * this harness is the sanity gate that the full stack runs.
+ * 它只能证明「不崩」，不能证明棋力或正确性：搜索没有种子，每次对局不同。
+ * 引擎正确性由 perft 与 golden 测试把关。
  */
 import { Position, fromFen, toFen, isChecked, generateMoves } from '@jschess/engine';
 import { Search } from '@jschess/ai';
@@ -56,10 +52,8 @@ export async function playGame(maxPlies = 200, millisPerMove = 200): Promise<Bat
 if (import.meta.main) {
   const N = Number(process.env['BATTLE_GAMES'] ?? '5');
   for (let i = 0; i < N; i++) {
-    // eslint-disable-next-line no-console
     console.log(`--- game ${i + 1}/${N} ---`);
     const r = await playGame(80, 100);
-    // eslint-disable-next-line no-console
     console.log(r);
   }
 }

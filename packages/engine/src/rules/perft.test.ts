@@ -9,9 +9,8 @@ const INIT_FEN = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w 
  * Count all pseudo-legal-then-legal leaves at `depth`.
  * This is the classic chess-engine regression harness.
  *
- * Reference values captured 2026-04-30 from legacy Node v22 against
- * `legacy/js/engine/*.js`. If these three numbers ever diverge, move
- * generation or check filtering has drifted from the legacy baseline.
+ * 参考值于 2026-04-30 用 Node v22 对迁移前实现采样。三个数字一旦变化，
+ * 说明着法生成或自将过滤发生了漂移。
  */
 function perft(pos: Position, depth: number): number {
   if (depth === 0) return 1;

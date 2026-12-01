@@ -1,7 +1,6 @@
 /**
- * WAV — identifiers for sound cues emitted by the game layer.
- * Values are stable strings so that `app/` can map them to asset URLs
- * without knowing the integer encoding.
+ * WAV — 游戏层发出的音效标识。取稳定字符串，app 层据此映射到音频文件，
+ * 不需要知道编码细节。
  */
 export const WAV = Object.freeze({
   MOVE:    'move',
@@ -18,21 +17,14 @@ export const WAV = Object.freeze({
 export type WavId = typeof WAV[keyof typeof WAV];
 
 /**
- * Game events emitted by `GameStore` (see `@jschess/game`).
- * Consumers: UI (`app/`) subscribes for rendering; audio (`app/audio-player`) subscribes for sounds.
+ * GameStore 广播的对局事件。
  *
- * Every event has a `type` discriminator. Exhaustive switches on `type`
- * must compile without a default branch — if you add a new variant here,
- * every consumer's switch breaks at typecheck time. That's intentional.
+ * 用 `type` 做判别式；消费方的 switch 必须穷尽所有分支（不要写 default），
+ * 这样新增事件时会在类型检查阶段暴露所有待改的消费者。
  *
- * `restart` is emitted after a fresh FEN is loaded (plays NEWGAME cue).
- * `select` is emitted when the human clicks a friendly piece (plays CLICK cue).
- * `retract` is emitted when a move is undone; consumers pop move list entries.
- * `thinking` marks AI-search start so the UI can show the thinking indicator;
- * the `stateChanged` event already tracks the state machine phase but `thinking`
- * is a simpler signal for UI components that don't want to track phase.
- * `moveApplied` still carries `mv=0` as a legacy retract sentinel for backward
- * compat, but new code should prefer `retract`.
+ * `restart`  重开（播放 NEWGAME）
+ * `select`   点选己方棋子（播放 CLICK）
+ * `retract`  悔棋/跳转，携带当前剩余步数，消费方据此重建着法列表
  */
 export type GameEvent =
   | { readonly type: 'stateChanged'; readonly state: 'idle' | 'animating' | 'thinking' }

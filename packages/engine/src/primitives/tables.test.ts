@@ -45,7 +45,7 @@ describe('tables', () => {
     for (let i = 0; i < 7; i++) {
       expect(DYNAMIC_CHESS_VALUE[i]!.length).toBe(256);
     }
-    // Spot-check: king value at its starting square is nonzero-ish in legacy tables.
+    // 抽查：将的子力表在其起始格上有数值。
     const kingTable = DYNAMIC_CHESS_VALUE[PieceType.KING]!;
     expect(typeof kingTable[makeCoord(7, 12)]).toBe('number');
   });

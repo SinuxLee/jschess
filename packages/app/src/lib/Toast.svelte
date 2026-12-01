@@ -1,11 +1,7 @@
 <script lang="ts">
   /**
-   * Toast — ephemeral fixed-centre notifications. Subscribes to GameStore
-   * events and surfaces check/mate/draw/illegal attempts, matching legacy
-   * showToast() behavior from ui.js.
-   *
-   * Visual contract: .toast-notification + .show classes styled in app.css
-   * (200ms transitions; fixed at 50/50; z-index 9999).
+   * Toast — 居中浮层提示，订阅 GameStore 事件播报将军/胜负/和棋/非法着法。
+   * 样式契约：.toast-notification + .show（200ms 过渡、居中、z-index 9999），见 app.css。
    */
   import type { GameStore } from '@jschess/game';
   import type { GameEvent } from '@jschess/engine';

@@ -76,8 +76,7 @@ describe('coords', () => {
   });
 
   it('sqToIccs emits "x-letter + y-digit" notation', () => {
-    // legacy mapping: col 3 -> 'a', row 3 -> '9' (black back rank) ... row 12 -> '0'
-    // We only assert structural shape here; exact notation locked by legacy behaviour.
+    // 纵线 3→'a'，横线 3→'9'（黑方底线）…12→'0'。这里只断言形状，具体记号由对局回放保证。
     const s = sqToIccs(makeCoord(3, 3));
     expect(typeof s).toBe('string');
     expect(s.length).toBe(2);
