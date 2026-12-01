@@ -79,8 +79,13 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 ## 已知坑
 
 - `bun.lock` 与 `package.json` 不同步 → CI `--frozen-lockfile` 失败。
-- 棋盘几何是 521×577 手工还原的，缩放 1.37 施加在 `app.css` 的 `#container` 上；
-  改布局要同时核对 `Board.svelte` 的坐标换算与 `public/images/*.gif` 实际尺寸。
+- 棋盘坐标系固定 521×577（`Board.svelte` 的 `BOARD_W/BOARD_H`），组件用 ResizeObserver
+  量卡片尺寸后 `transform: scale()` 等比缩放，上限 1.37；改布局别动这两个常量和
+  `public/images/*.gif` 的实际尺寸。
+- 响应式断点只有一个：`app.css` 里的 900px。桌面三栏（棋谱 / 棋盘 / 菜单），
+  窄屏堆叠且棋盘排最前、限高 72vh。改样式后至少在这两种宽度下各看一眼。
+- 棋盘卡片的高度来自 CSS（`height:100%` + `max-height` / `aspect-ratio`），
+  不要用 JS 去设它的尺寸，否则会触发 ResizeObserver 的循环。
 - Svelte 5 的 `$state(store.state.x)` 只捕获初始值，要双向同步得配 `$effect` +
   `store.subscribe`，`Controls.svelte` 是现成范例。
 - `engine`、`ai` 是纯逻辑，不许碰 `window`/`document`/`localStorage`，边界脚本会拦。

@@ -57,11 +57,7 @@
   <div id="game_zone">
     {#if store}
       <MoveList {store} />
-      <div id="game_board">
-        <div id="container">
-          <Board {store} />
-        </div>
-      </div>
+      <Board {store} />
       <Controls {store} {onRestart} {onToggleSound} />
       <Toast {store} />
     {:else}

@@ -1,7 +1,9 @@
 /**
- * Global theme — ported from legacy/css/layout.css.
- * Chinese-red (#c41e3a) accent matches the shipped www.sinuxlee.github.io/jschess look.
- * Board geometry: 521×577 base scaled 1.37× inside a 730×808 white card.
+ * 全局主题。红金配色沿用原设计（主色 #c41e3a）。
+ *
+ * 布局基准：棋盘坐标系固定 521×577，由 Board 组件按可用空间缩放；
+ * 桌面三栏（棋谱 / 棋盘 / 菜单），窄屏（≤900px）改为上下堆叠，
+ * 棋盘宽度撑满并保持 521:577 比例。
  */
 
 * {
@@ -11,28 +13,108 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  height: 100%;
+}
+
 body {
   background: #f5f5f5;
-  margin: 0 auto;
   font-family: 'Microsoft YaHei', '微软雅黑', sans-serif;
   color: #333;
   overflow: hidden;
+  -webkit-text-size-adjust: 100%;
 }
 
-/* Responsive scale wrapper. --game-scale is set by main.ts based on viewport
-   vs DESIGN_W×DESIGN_H (1360×980); ≤1 so wide screens stay at native size.
-   Using `zoom` (not `transform: scale`) so layout dimensions shrink too and
-   the body does not overflow vertically on narrow viewports. */
-#game_root {
-  width: 1360px;
-  margin: 0 auto;
-  zoom: var(--game-scale, 1);
+#app {
+  height: 100%;
 }
+
+#game_root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+}
+
+#game_title {
+  flex: none;
+  text-align: center;
+  font-size: clamp(22px, 3.4vh, 48px);
+  font-weight: bold;
+  color: #c41e3a;
+  letter-spacing: 4px;
+  text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.12);
+  padding: clamp(6px, 1.6vh, 28px) 0 clamp(4px, 1vh, 16px);
+}
+
+#game_zone {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(8px, 1.4vw, 24px);
+  padding-bottom: clamp(8px, 1.6vh, 20px);
+}
+
+/* ---------- 两侧面板 ---------- */
+
+#moves_container,
+#game_menu {
+  flex: 0 0 auto;
+  width: clamp(180px, 15vw, 240px);
+  min-height: 0;
+  /* 与棋盘卡片同高，三张卡片顶对齐 */
+  height: 100%;
+  max-height: calc(577px * 1.37 + 16px);
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+#game_menu {
+  overflow-y: auto;
+}
+
+/* ---------- 棋盘卡片 ---------- */
+
+#game_board {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* 卡片最多装下 1.37 倍的棋盘，屏幕再大也不留大片白边 */
+  height: 100%;
+  max-width: calc(521px * 1.37 + 16px);
+  max-height: calc(577px * 1.37 + 16px);
+  display: grid;
+  place-content: center;
+  padding: 8px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+/* 棋盘内部坐标系固定 521×577，缩放由 Board 组件写入 transform。 */
+#container {
+  position: relative;
+  width: 521px;
+  height: 577px;
+  transform-origin: top left;
+}
+
+/* ---------- 表单控件 ---------- */
 
 div.label {
   font-size: 16px;
   margin: 16px 0 8px;
   color: #333;
+}
+div.label:first-child {
+  margin-top: 0;
 }
 
 label {
@@ -41,12 +123,12 @@ label {
 
 select {
   width: 100%;
-  padding: 12px 16px;
+  padding: 10px 12px;
   font-size: 16px;
   border: 1px solid #ddd;
   border-radius: 4px;
   background: #fff;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   cursor: pointer;
   color: #333;
 }
@@ -54,7 +136,8 @@ select:hover {
   border-color: #c41e3a;
 }
 select[size] {
-  min-height: 120px;
+  flex: 1;
+  min-height: 96px;
 }
 
 option {
@@ -67,9 +150,6 @@ option:checked {
   background: #c41e3a;
   color: #fff;
 }
-option:hover {
-  background: #f0f0f0;
-}
 
 input.button {
   width: 100%;
@@ -79,8 +159,10 @@ input.button {
   background: #c41e3a;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.3s ease;
-  margin-bottom: 20px;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+  margin-bottom: 12px;
   font-weight: 500;
   letter-spacing: 1px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -91,6 +173,8 @@ input.button:hover {
 }
 
 input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
   margin-right: 8px;
   cursor: pointer;
 }
@@ -98,88 +182,15 @@ input[type='checkbox'] {
 .checkbox-container {
   display: flex;
   align-items: center;
-  margin: 12px 0;
-}
-
-.top_space {
-  padding-top: 12px;
-}
-
-.game_space {
-  height: 10px;
-}
-
-#game_title {
-  margin: 32px auto;
-  height: 60px;
-  width: 100%;
-  text-align: center;
-  font-size: 48px;
-  font-weight: bold;
-  color: #c41e3a;
-  text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.12);
-  letter-spacing: 4px;
-}
-
-#game_zone {
-  display: flex;
-  justify-content: flex-start;
-  align-items: flex-start;
-  padding: 20px;
-  flex-wrap: nowrap;
-  gap: 24px;
-}
-
-#moves_container {
-  width: 240px;
-  padding: 20px;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  flex-shrink: 0;
+  margin: 8px 0;
 }
 
 #selMoveList {
-  width: 100%;
   font-family: '宋体', serif;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  padding: 8px;
-  height: 700px;
-  overflow-y: auto;
   font-size: 18px;
 }
 
-#game_board {
-  margin: 0;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  border-radius: 8px;
-  padding: 8px;
-  width: 730px;
-  height: 808px;
-  background: #fff;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-/* Board container keeps the 521×577 legacy coordinate system; transform scales it up to fit 714×790 inside the card. */
-#container {
-  position: relative;
-  width: 521px;
-  height: 577px;
-  transform-origin: top left;
-  transform: scale(1.37);
-}
-
-#game_menu {
-  width: 240px;
-  padding: 10px;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  flex-shrink: 0;
-  overflow: hidden;
-}
+/* ---------- 浮层提示 ---------- */
 
 .toast-notification {
   position: fixed;
@@ -188,7 +199,7 @@ input[type='checkbox'] {
   transform: translate(-50%, -50%) scale(0.8);
   background: rgba(0, 0, 0, 0.8);
   color: #fff;
-  padding: 20px 40px;
+  padding: 16px 32px;
   border-radius: 8px;
   font-size: 20px;
   font-weight: 500;
@@ -204,4 +215,90 @@ input[type='checkbox'] {
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
   pointer-events: auto;
+}
+
+/* ---------- 窄屏：上下堆叠，页面可滚动 ---------- */
+
+@media (max-width: 900px) {
+  body {
+    overflow-y: auto;
+  }
+
+  #game_root {
+    height: auto;
+    min-height: 100%;
+    padding: 0 10px 16px;
+  }
+
+  #game_title {
+    font-size: 26px;
+    letter-spacing: 2px;
+    padding: 12px 0 8px;
+  }
+
+  #game_zone {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-bottom: 0;
+  }
+
+  /* 棋盘排在最前，宽度撑满，高度由 521:577 决定；限高让下方控件露个边 */
+  #game_board {
+    order: -1;
+    flex: none;
+    width: 100%;
+    max-width: none;
+    aspect-ratio: 521 / 577;
+    max-height: 72vh;
+  }
+
+  #moves_container,
+  #game_menu {
+    width: 100%;
+    height: auto;
+    max-height: none;
+  }
+
+  #game_menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+    align-content: start;
+    overflow: visible;
+  }
+
+  #game_menu .field--wide {
+    grid-column: 1 / -1;
+  }
+
+  #game_menu .field--actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  #game_menu .field--actions input.button {
+    margin-bottom: 0;
+  }
+
+  select[size] {
+    flex: none;
+    max-height: 168px;
+    min-height: 0;
+  }
+
+  #selMoveList {
+    height: 150px;
+    font-size: 15px;
+  }
+}
+
+/* 触屏上按钮点按更跟手 */
+@media (hover: none) {
+  .cell,
+  input.button,
+  select {
+    touch-action: manipulation;
+  }
 }

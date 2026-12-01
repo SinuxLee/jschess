@@ -1,6 +1,7 @@
 # jschess · 中国象棋
 
 浏览器里下的中国象棋：人机对战、双人对弈、四档让子，AI 搜索跑在 Web Worker 里不卡界面。
+桌面三栏、手机单列，棋盘始终按窗口大小等比缩放，不会被裁切。
 
 在线试玩：https://sinuxlee.github.io/jschess/
 

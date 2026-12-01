@@ -72,46 +72,49 @@
 </script>
 
 <div id="game_menu">
-  <div class="label">谁先走</div>
-  <select id="selMoveMode" size="4" bind:value={moveMode}>
-    <option value={0}>我先走</option>
-    <option value={1}>电脑先走</option>
-    <option value={2}>不用电脑</option>
-    <option value={3}>双机对弈</option>
-  </select>
-
-  <div class="label">先走让子</div>
-  <select id="selHandicap" bind:value={handicap}>
-    <option value={0}>不让子</option>
-    <option value={1}>让左马</option>
-    <option value={2}>让双马</option>
-    <option value={3}>让九子</option>
-  </select>
-
-  <div class="top_space">
-    <input type="button" class="button" value="重新开始" onclick={restart} />
+  <div class="field">
+    <div class="label">谁先走</div>
+    <select id="selMoveMode" size="4" bind:value={moveMode}>
+      <option value={0}>我先走</option>
+      <option value={1}>电脑先走</option>
+      <option value={2}>不用电脑</option>
+      <option value={3}>双机对弈</option>
+    </select>
   </div>
-  <div class="top_space">
+
+  <div class="field">
+    <div class="label">先走让子</div>
+    <select id="selHandicap" bind:value={handicap}>
+      <option value={0}>不让子</option>
+      <option value={1}>让左马</option>
+      <option value={2}>让双马</option>
+      <option value={3}>让九子</option>
+    </select>
+  </div>
+
+  <div class="field field--wide field--actions">
+    <input type="button" class="button" value="重新开始" onclick={restart} />
     <input type="button" class="button" value="悔棋" onclick={retract} />
   </div>
 
-  <div class="game_space"></div>
-
-  <div class="label">电脑水平</div>
-  <select id="selLevel" size="3" bind:value={level}>
-    <option value={0}>入门</option>
-    <option value={1}>业余</option>
-    <option value={2}>专业</option>
-  </select>
-
-  <div class="game_space"></div>
-
-  <div class="checkbox-container">
-    <input type="checkbox" id="chkAnimated" bind:checked={animated} />
-    <label for="chkAnimated">动画效果</label>
+  <div class="field">
+    <div class="label">电脑水平</div>
+    <select id="selLevel" size="3" bind:value={level}>
+      <option value={0}>入门</option>
+      <option value={1}>业余</option>
+      <option value={2}>专业</option>
+    </select>
   </div>
-  <div class="checkbox-container">
-    <input type="checkbox" id="chkSound" bind:checked={sound} />
-    <label for="chkSound">音效</label>
+
+  <div class="field">
+    <div class="label">开关</div>
+    <div class="checkbox-container">
+      <input type="checkbox" id="chkAnimated" bind:checked={animated} />
+      <label for="chkAnimated">动画效果</label>
+    </div>
+    <div class="checkbox-container">
+      <input type="checkbox" id="chkSound" bind:checked={sound} />
+      <label for="chkSound">音效</label>
+    </div>
   </div>
 </div>

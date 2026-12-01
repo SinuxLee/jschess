@@ -1,7 +1,7 @@
 <!--
   Board.svelte — 521×577 的坐标系。
-  几何常量按 521×577 手工还原；缩放比例 1.37 由 app.css 在 #container
-  统一施加，所以这里的计算始终在 521×577 的坐标系内。
+  内部一律按 521×577 计算，外层卡片尺寸变化时用 scale 把它等比缩放到
+  可用空间内（最大 1.37，超过只是浪费像素、放大还会糊）。
 
   棋子按 key 渲染成列表，Svelte 才会在动画帧之间复用同一个 <img>
   ——走子动画靠平移该元素实现，每帧重新 key 会导致位置跳变。
@@ -10,6 +10,7 @@
   用引擎坐标系，只有显示层过 flipSq。
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { GameStore } from '@jschess/game';
   import {
     Position,
@@ -38,8 +39,33 @@
   const ANIM_FRAME_MS = 16;
   const MATE_STEPS = 8;
   const MATE_FRAME_MS = 50;
+  /** 卡片内边距，与 app.css 的 #game_board padding 保持一致。 */
+  const CARD_PAD = 8;
+  /** 放大上限：素材是 gif，再大就开始糊。 */
+  const MAX_SCALE = 1.37;
 
   const { store }: { store: GameStore } = $props();
+
+  /** 棋盘卡片，尺寸由 CSS（flex / aspect-ratio）决定，这里只读它。 */
+  let cardEl = $state<HTMLDivElement | null>(null);
+  let scale = $state(1);
+
+  function fitBoard(): void {
+    if (!cardEl) return;
+    const w = cardEl.clientWidth - CARD_PAD * 2;
+    const h = cardEl.clientHeight - CARD_PAD * 2;
+    if (w <= 0 || h <= 0) return;
+    const next = Math.min(w / BOARD_W, h / BOARD_H, MAX_SCALE);
+    // 三位小数足够，避免亚像素抖动引起的反复重排。
+    scale = Math.max(0.2, Math.floor(next * 1000) / 1000);
+  }
+
+  onMount(() => {
+    fitBoard();
+    const ro = new ResizeObserver(fitBoard);
+    if (cardEl) ro.observe(cardEl);
+    return () => ro.disconnect();
+  });
 
   let fen = $state(store.state.fen);
   let computer = $state(store.state.computer);
@@ -234,34 +260,46 @@
   const showThink = $derived(phase === 'THINKING');
 </script>
 
-<div id="container">
-  <img class="board-bg" src="/jschess/images/board.jpg" alt="board" />
-  {#each boardSquares as cell (cell.sq)}
-    {@const isAnim = animSq === cell.sq}
-    <button
-      class="cell"
-      class:highlighted={cell.highlighted}
-      style:left="{cell.x + (isAnim ? animOffsetX : 0)}px"
-      style:top="{cell.y + (isAnim ? animOffsetY : 0)}px"
-      style:z-index={isAnim ? animZ : 0}
-      aria-label="cell-{cell.sq}"
-      onclick={() => onCellClick(cell.sq)}
-    >
-      <img src={pieceImgUrl(cell.pc, cell.sq)} alt="piece" />
-    </button>
-  {/each}
-  {#if showThink}
-    <img
-      class="thinking"
-      src="/jschess/images/thinking.gif"
-      alt="thinking"
-      style:left="{THINK_LEFT}px"
-      style:top="{THINK_TOP}px"
-    />
-  {/if}
+<div id="game_board" bind:this={cardEl}>
+  <div
+    class="board-fit"
+    style:width="{Math.round(BOARD_W * scale)}px"
+    style:height="{Math.round(BOARD_H * scale)}px"
+  >
+    <div id="container" style:transform="scale({scale})">
+      <img class="board-bg" src="/jschess/images/board.jpg" alt="board" />
+      {#each boardSquares as cell (cell.sq)}
+        {@const isAnim = animSq === cell.sq}
+        <button
+          class="cell"
+          class:highlighted={cell.highlighted}
+          style:left="{cell.x + (isAnim ? animOffsetX : 0)}px"
+          style:top="{cell.y + (isAnim ? animOffsetY : 0)}px"
+          style:z-index={isAnim ? animZ : 0}
+          aria-label="cell-{cell.sq}"
+          onclick={() => onCellClick(cell.sq)}
+        >
+          <img src={pieceImgUrl(cell.pc, cell.sq)} alt="piece" />
+        </button>
+      {/each}
+      {#if showThink}
+        <img
+          class="thinking"
+          src="/jschess/images/thinking.gif"
+          alt="thinking"
+          style:left="{THINK_LEFT}px"
+          style:top="{THINK_TOP}px"
+        />
+      {/if}
+    </div>
+  </div>
 </div>
 
 <style>
+  /* 只负责给缩放后的棋盘留出布局尺寸，视觉缩放交给 #container 的 transform。 */
+  .board-fit {
+    position: relative;
+  }
   .board-bg {
     position: absolute;
     left: 0;
