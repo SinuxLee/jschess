@@ -7,15 +7,14 @@
  *   moveApplied     capture ? CAPTURE : MOVE
  *   capture         CAPTURE
  *   check           CHECK
- *   mate            MATE
- *   draw            DRAW
+ *   gameOver        MATE（分胜负） / DRAW（和棋）
  *   illegalAttempt  ILLEGAL
  *   restart         NEWGAME
  *   select          CLICK
  *   retract         MOVE
  *   stateChanged    静音
  */
-import { WAV, type GameEvent, type WavId } from '@jschess/engine';
+import { WAV, outcomeWinner, type GameEvent, type WavId } from '@jschess/engine';
 import type { GameStore } from '@jschess/game';
 import { SOUND_URLS } from './sounds';
 
@@ -47,11 +46,8 @@ export class AudioPlayer {
       case 'check':
         this._play(WAV.CHECK);
         return;
-      case 'mate':
-        this._play(WAV.MATE);
-        return;
-      case 'draw':
-        this._play(WAV.DRAW);
+      case 'gameOver':
+        this._play(outcomeWinner(e.outcome) === null ? WAV.DRAW : WAV.MATE);
         return;
       case 'illegalAttempt':
         this._play(WAV.ILLEGAL);

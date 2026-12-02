@@ -24,6 +24,7 @@
     moveSrc,
     moveDst,
     sideTag,
+    outcomeWinner,
     type GameEvent,
   } from '@jschess/engine';
 
@@ -109,10 +110,13 @@
       sqSelected = 0;
       return;
     }
-    if (e.type === 'mate') {
+    if (e.type === 'gameOver') {
+      // 和棋不做将死动画；分胜负时把败方将/帅闪一下
+      const winner = outcomeWinner(e.outcome);
+      if (winner === null) return;
       const pos = new Position();
       fromFen(pos, store.state.fen, isChecked);
-      const sideToMate = store.state.sideToMove === 'RED' ? 0 : 1;
+      const sideToMate = (winner === 0 ? 1 : 0) as 0 | 1;
       const tag = sideTag(sideToMate);
       let found = 0;
       for (let y = 3; y <= 12; y++) {

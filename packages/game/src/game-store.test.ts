@@ -14,9 +14,13 @@ class AlwaysMv implements AITransport {
   }
   onMessage(h: (r: AIResponse) => void): () => void {
     this._handler = h;
-    return () => { this._handler = null; };
+    return () => {
+      this._handler = null;
+    };
   }
-  close(): void { this._handler = null; }
+  close(): void {
+    this._handler = null;
+  }
 }
 
 function buildStore(): { store: GameStore; transport: AlwaysMv } {
@@ -40,7 +44,8 @@ describe('GameStore', () => {
 
     const ok = await store.applyHumanMove(13880);
     expect(ok).toBe(true);
-    expect(types).toContain('mate');
+    expect(types).toContain('gameOver');
+    expect(store.outcome).toEqual({ kind: 'checkmate', winner: 0 });
     expect(store.isOver).toBe(true);
     expect(store.shouldAIMove()).toBe(false);
 
@@ -112,7 +117,9 @@ describe('GameStore', () => {
     const store = new GameStore({ ai: client });
 
     const states: string[] = [];
-    store.subscribe((e) => { if (e.type === 'stateChanged') states.push(e.state); });
+    store.subscribe((e) => {
+      if (e.type === 'stateChanged') states.push(e.state);
+    });
 
     await store.requestAiMove(500);
     expect(states).toContain('thinking');
@@ -136,9 +143,13 @@ describe('GameStore', () => {
       }
       onMessage(h: (r: AIResponse) => void): () => void {
         this._handler = h;
-        return () => { this._handler = null; };
+        return () => {
+          this._handler = null;
+        };
       }
-      close(): void { this._handler = null; }
+      close(): void {
+        this._handler = null;
+      }
     }
     const store = new GameStore({ ai: new AIWorkerClient(new ErrorTransport()) });
     await expect(store.requestAiMove(100)).rejects.toMatchObject({ kind: 'WorkerCrashed' });
@@ -152,5 +163,162 @@ describe('GameStore', () => {
     await store.requestAiMove(100);
     expect(types).toContain('illegalAttempt');
     expect(store.state.phase).toBe(GamePhase.IDLE);
+  });
+
+  it('困毙：无子可走判负并广播 gameOver', async () => {
+    const store = new GameStore({
+      ai: new AIWorkerClient(new AlwaysMv(0)),
+      initialFen: '4k4/3R5/5R3/9/9/9/9/9/9/1K7 w - - 0 1',
+      mode: 2,
+    });
+    const events: string[] = [];
+    store.subscribe((e) => events.push(e.type));
+
+    const ok = await store.applyHumanMove(makeMove(makeCoord(8, 5), makeCoord(8, 4)));
+    expect(ok).toBe(true);
+    expect(events).toContain('gameOver');
+    expect(store.outcome).toEqual({ kind: 'stalemate', winner: 0 });
+    expect(store.shouldAIMove()).toBe(false);
+  });
+
+  it('长将：循环将军方判负', async () => {
+    const store = new GameStore({
+      ai: new AIWorkerClient(new AlwaysMv(0)),
+      initialFen: '4k4/9/9/9/9/3R5/9/9/9/1K7 w - - 0 1',
+      mode: 2,
+    });
+    const d8 = makeCoord(6, 8);
+    const e8 = makeCoord(7, 8);
+    const e1 = makeCoord(7, 3);
+    const d1 = makeCoord(6, 3);
+    const moves = [
+      [d8, e8],
+      [e1, d1],
+      [e8, d8],
+      [d1, e1],
+      [d8, e8],
+      [e1, d1],
+      [e8, d8],
+      [d1, e1],
+    ];
+    for (const [from, to] of moves) {
+      expect(await store.applyHumanMove(makeMove(from!, to!))).toBe(true);
+    }
+    expect(store.outcome).toEqual({ kind: 'perpetual-check', winner: 1 });
+    expect(store.isOver).toBe(true);
+  });
+
+  it('重复和棋：gameOver 携带和棋结果，且之后不能再走', async () => {
+    const store = new GameStore({
+      ai: new AIWorkerClient(new AlwaysMv(0)),
+      initialFen: '4k4/9/9/9/9/R8/9/9/9/1K7 w - - 0 1',
+      mode: 2,
+    });
+    const a8 = makeCoord(3, 8);
+    const a9 = makeCoord(3, 9);
+    const e1 = makeCoord(7, 3);
+    const d1 = makeCoord(6, 3);
+    const moves = [
+      [a8, a9],
+      [e1, d1],
+      [a9, a8],
+      [d1, e1],
+      [a8, a9],
+      [e1, d1],
+      [a9, a8],
+      [d1, e1],
+    ];
+    for (const [from, to] of moves) {
+      expect(await store.applyHumanMove(makeMove(from!, to!))).toBe(true);
+    }
+    expect(store.outcome).toEqual({ kind: 'repetition' });
+    expect(await store.applyHumanMove(makeMove(a8, a9))).toBe(false);
+  });
+
+  it('jumpToPly 回退与重放', async () => {
+    const { store } = buildStore();
+    const startFen = store.state.fen;
+    await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(3, 8)));
+    const after1 = store.state.fen;
+    expect(after1).not.toBe(startFen);
+
+    store.jumpToPly(0);
+    expect(store.state.plies).toBe(0);
+    expect(store.state.fen).toBe(startFen);
+
+    store.jumpToPly(5); // 超出范围夹到当前步数（0）
+    expect(store.state.plies).toBe(0);
+
+    store.jumpToPly(0);
+    await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(3, 8)));
+    store.jumpToPly(1); // 前进到已有历史
+    expect(store.state.fen).toBe(after1);
+    expect(store.state.plies).toBe(1);
+  });
+
+  it('jumpToPly 相同步数是空操作', async () => {
+    const { store } = buildStore();
+    await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(3, 8)));
+    const events: string[] = [];
+    store.subscribe((e) => events.push(e.type));
+    store.jumpToPly(1);
+    expect(events).toHaveLength(0);
+  });
+
+  it('运行中不会因为悔棋空转出错', () => {
+    const { store } = buildStore();
+    expect(() => store.retract()).not.toThrow();
+    expect(store.state.plies).toBe(0);
+  });
+
+  it('模式决定 AI 执哪一方并影响思考时长', () => {
+    const { store } = buildStore();
+    expect(store.shouldAIMove()).toBe(false); // 模式 0：AI 执黑，红先
+
+    store.setMode(1);
+    expect(store.shouldAIMove()).toBe(true); // AI 执红
+    expect(store.state.computer).toBe(0);
+
+    store.setMode(2);
+    expect(store.shouldAIMove()).toBe(false); // 不用电脑
+    expect(store.state.computer).toBe(-1);
+
+    store.setMode(3);
+    expect(store.shouldAIMove()).toBe(true); // 双机
+    expect(store.state.computer).toBe(2);
+
+    store.setLevel(0);
+    expect(store.aiMillis).toBe(10);
+    store.setLevel(2);
+    expect(store.aiMillis).toBe(1000);
+  });
+
+  it('让子会更换开局局面，悔棋不改变已生效的设置', async () => {
+    const { store } = buildStore();
+    const fullFen = store.state.fen;
+    store.setHandicap(3);
+    store.restart();
+    expect(store.state.plies).toBe(0);
+    expect(store.state.handicap).toBe(3);
+    // 让九子：红方少两车一马一炮，底线只剩 RN2K2NR
+    expect(store.state.fen).not.toBe(fullFen);
+    expect(store.state.fen).toContain('RN2K2NR');
+  });
+
+  it('select 只发事件不改局面', () => {
+    const { store } = buildStore();
+    const events: Array<{ type: string }> = [];
+    store.subscribe((e) => events.push(e));
+    const fen = store.state.fen;
+    store.select(makeCoord(3, 9));
+    expect(events.map((e) => e.type)).toEqual(['select']);
+    expect(store.state.fen).toBe(fen);
+  });
+
+  it('triggerAIResponse 在轮到人类时是空操作', async () => {
+    const { store } = buildStore();
+    await store.triggerAIResponse();
+    expect(store.state.phase).toBe(GamePhase.IDLE);
+    expect(store.state.plies).toBe(0);
   });
 });

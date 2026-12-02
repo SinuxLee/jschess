@@ -11,15 +11,17 @@ import {
   generateMoves,
   moveDst,
   moveSrc,
+  adjudicate,
+  outcomeWinner,
   WAV,
   type GameEvent,
+  type GameOutcome,
 } from '@jschess/engine';
 import { EventBus } from './events';
 import { GamePhase, canTransition, type GameState } from './state';
 import { AIWorkerClient } from './ai-client/worker-client';
 
-const INITIAL_FEN =
-  'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
+const INITIAL_FEN = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
 
 /** 开局 FEN，下标与 Handicap 对应：0=不让子 1=让左马 2=让双马 3=让九子。 */
 export const STARTUP_FEN: readonly [string, string, string, string] = [
@@ -48,10 +50,14 @@ function phaseLabel(phase: GamePhase): StateLabel {
  */
 function computerFromMode(mode: AIMode): -1 | 0 | 1 | 2 {
   switch (mode) {
-    case 0: return 1;
-    case 1: return 0;
-    case 2: return -1;
-    case 3: return 2;
+    case 0:
+      return 1;
+    case 1:
+      return 0;
+    case 2:
+      return -1;
+    case 3:
+      return 2;
   }
 }
 
@@ -71,6 +77,8 @@ export interface GameStoreSnapshot extends GameState {
   readonly animated: boolean;
   /** -1 no-AI, 0 AI red, 1 AI black, 2 dual-AI. */
   readonly computer: -1 | 0 | 1 | 2;
+  /** 终局结果；未结束为 null。 */
+  readonly outcome: GameOutcome | null;
 }
 
 export class GameStore {
@@ -85,8 +93,8 @@ export class GameStore {
   private _level: Level = 0;
   private _handicap: Handicap = 0;
   private _animated = true;
-  /** 已分胜负（当前实现只有将死）。true 时不再征询 AI，也不接受落子。 */
-  private _over = false;
+  /** 终局结果；null 表示对局进行中。终局后不再征询 AI，也不接受落子。 */
+  private _outcome: GameOutcome | null = null;
 
   constructor(opts: GameStoreOptions) {
     this._ai = opts.ai;
@@ -108,6 +116,7 @@ export class GameStore {
       handicap: this._handicap,
       animated: this._animated,
       computer: this._computer,
+      outcome: this._outcome,
     };
   }
 
@@ -117,23 +126,36 @@ export class GameStore {
 
   // --- match setup -------------------------------------------------------
 
-  setMode(mode: AIMode): void { this._mode = mode; }
-  setLevel(level: Level): void { this._level = level; }
-  setHandicap(handicap: Handicap): void { this._handicap = handicap; }
-  setAnimated(on: boolean): void { this._animated = on; }
+  setMode(mode: AIMode): void {
+    this._mode = mode;
+  }
+  setLevel(level: Level): void {
+    this._level = level;
+  }
+  setHandicap(handicap: Handicap): void {
+    this._handicap = handicap;
+  }
+  setAnimated(on: boolean): void {
+    this._animated = on;
+  }
 
   private get _computer(): -1 | 0 | 1 | 2 {
     return computerFromMode(this._mode);
   }
 
-  /** 对局是否已结束（将死）。 */
+  /** 对局是否已结束（将死 / 困毙 / 长将 / 重复和棋）。 */
   get isOver(): boolean {
-    return this._over;
+    return this._outcome !== null;
+  }
+
+  /** 终局结果，未结束时为 null。 */
+  get outcome(): GameOutcome | null {
+    return this._outcome;
   }
 
   /** True when the current side-to-move is the AI (including dual-AI). */
   shouldAIMove(): boolean {
-    if (this._over) return false;
+    if (this.isOver) return false;
     const c = this._computer;
     if (c === 2) return true;
     if (c === -1) return false;
@@ -157,7 +179,7 @@ export class GameStore {
     this._plies = 0;
     this._history = [];
     this._phase = GamePhase.IDLE;
-    this._over = false;
+    this._outcome = null;
     this._bus.emit({ type: 'stateChanged', state: phaseLabel(this._phase) });
     this._bus.emit({ type: 'restart', fen: toFen(this._pos), wav: WAV.NEWGAME });
   }
@@ -168,7 +190,7 @@ export class GameStore {
   }
 
   async applyHumanMove(mv: number): Promise<boolean> {
-    if (this._phase !== GamePhase.IDLE || this._over) return false;
+    if (this._phase !== GamePhase.IDLE || this.isOver) return false;
 
     if (!this._isLegal(mv)) {
       this._bus.emit({ type: 'illegalAttempt', reason: 'illegal move', wav: WAV.ILLEGAL });
@@ -204,7 +226,11 @@ export class GameStore {
     }
     if (mv === 0 || !this._isLegal(mv)) {
       this._transition(GamePhase.IDLE);
-      this._bus.emit({ type: 'illegalAttempt', reason: 'ai returned illegal move', wav: WAV.ILLEGAL });
+      this._bus.emit({
+        type: 'illegalAttempt',
+        reason: 'ai returned illegal move',
+        wav: WAV.ILLEGAL,
+      });
       return;
     }
 
@@ -248,7 +274,7 @@ export class GameStore {
       this._history.pop();
     }
 
-    this._over = false;
+    this._outcome = null;
     this._bus.emit({ type: 'retract', plies: this._plies });
   }
 
@@ -274,7 +300,7 @@ export class GameStore {
       this._plies++;
       this._history.push(mv);
     }
-    this._over = false;
+    this._outcome = null;
     this._bus.emit({ type: 'retract', plies: this._plies });
   }
 
@@ -284,15 +310,17 @@ export class GameStore {
     const wav = capture ? WAV.CAPTURE : WAV.MOVE;
     this._bus.emit({ type: 'moveApplied', mv, capture, wav });
     if (capture) this._bus.emit({ type: 'capture', mv, wav: WAV.CAPTURE });
+
+    const outcome = adjudicate(this._pos);
+    if (outcome) {
+      this._outcome = outcome;
+      const isDraw = outcomeWinner(outcome) === null;
+      this._bus.emit({ type: 'gameOver', outcome, wav: isDraw ? WAV.DRAW : WAV.MATE });
+      return;
+    }
+
     if (this._pos.inCheck()) {
-      const sideToMove = this._pos.sdPlayer as 0 | 1;
-      if (this._isMated()) {
-        this._over = true;
-        const winner: 0 | 1 = sideToMove === 0 ? 1 : 0;
-        this._bus.emit({ type: 'mate', winner, wav: WAV.MATE });
-      } else {
-        this._bus.emit({ type: 'check', side: sideToMove, wav: WAV.CHECK });
-      }
+      this._bus.emit({ type: 'check', side: this._pos.sdPlayer as 0 | 1, wav: WAV.CHECK });
     }
   }
 
@@ -314,17 +342,6 @@ export class GameStore {
     const ok = this._pos.makeMove(mv, isChecked);
     if (!ok) return false;
     this._pos.undoMakeMove();
-    return true;
-  }
-
-  private _isMated(): boolean {
-    const moves = generateMoves(this._pos);
-    for (const mv of moves) {
-      if (this._pos.makeMove(mv, isChecked)) {
-        this._pos.undoMakeMove();
-        return false;
-      }
-    }
     return true;
   }
 }

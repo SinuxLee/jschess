@@ -85,7 +85,7 @@
   </div>
 
   <div class="field">
-    <div class="label">谁先走</div>
+    <label class="label" for="selMoveMode">谁先走</label>
     <select id="selMoveMode" size={narrow ? undefined : 4} bind:value={moveMode}>
       <option value={0}>我先走</option>
       <option value={1}>电脑先走</option>
@@ -98,7 +98,7 @@
   </div>
 
   <div class="field">
-    <div class="label">先走让子</div>
+    <label class="label" for="selHandicap">先走让子</label>
     <select id="selHandicap" bind:value={handicap}>
       <option value={0}>不让子</option>
       <option value={1}>让左马</option>
@@ -113,7 +113,7 @@
   </div>
 
   <div class="field">
-    <div class="label">电脑水平</div>
+    <label class="label" for="selLevel">电脑水平</label>
     <select id="selLevel" size={narrow ? undefined : 3} bind:value={level}>
       <option value={0}>入门</option>
       <option value={1}>业余</option>

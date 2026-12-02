@@ -3,18 +3,18 @@
  * 不需要知道编码细节。
  */
 export const WAV = Object.freeze({
-  MOVE:    'move',
+  MOVE: 'move',
   CAPTURE: 'capture',
-  CHECK:   'check',
-  MATE:    'mate',
+  CHECK: 'check',
+  MATE: 'mate',
   ILLEGAL: 'illegal',
-  CLICK:   'click',
+  CLICK: 'click',
   NEWGAME: 'newgame',
-  LOSS:    'loss',
-  DRAW:    'draw',
+  LOSS: 'loss',
+  DRAW: 'draw',
 } as const);
 
-export type WavId = typeof WAV[keyof typeof WAV];
+export type WavId = (typeof WAV)[keyof typeof WAV];
 
 /**
  * GameStore 广播的对局事件。
@@ -25,14 +25,21 @@ export type WavId = typeof WAV[keyof typeof WAV];
  * `restart`  重开（播放 NEWGAME）
  * `select`   点选己方棋子（播放 CLICK）
  * `retract`  悔棋/跳转，携带当前剩余步数，消费方据此重建着法列表
+ * `gameOver` 终局（将死/困毙/长将/重复和棋），一次对局只发一次
  */
+import type { GameOutcome } from '../rules/outcome';
+
 export type GameEvent =
   | { readonly type: 'stateChanged'; readonly state: 'idle' | 'animating' | 'thinking' }
-  | { readonly type: 'moveApplied'; readonly mv: number; readonly capture: boolean; readonly wav: WavId }
+  | {
+      readonly type: 'moveApplied';
+      readonly mv: number;
+      readonly capture: boolean;
+      readonly wav: WavId;
+    }
   | { readonly type: 'capture'; readonly mv: number; readonly wav: WavId }
   | { readonly type: 'check'; readonly side: 0 | 1; readonly wav: WavId }
-  | { readonly type: 'mate'; readonly winner: 0 | 1; readonly wav: WavId }
-  | { readonly type: 'draw'; readonly reason: 'repetition' | 'stalemate' | 'insufficient' | 'fifty-move' }
+  | { readonly type: 'gameOver'; readonly outcome: GameOutcome; readonly wav: WavId }
   | { readonly type: 'illegalAttempt'; readonly reason: string; readonly wav: WavId }
   | { readonly type: 'restart'; readonly fen: string; readonly wav: WavId }
   | { readonly type: 'select'; readonly sq: number; readonly wav: WavId }
