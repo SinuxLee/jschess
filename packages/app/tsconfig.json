@@ -9,9 +9,5 @@
   },
   "include": ["src/**/*", "src/**/*.svelte"],
   "exclude": ["dist", "node_modules"],
-  "references": [
-    { "path": "../engine" },
-    { "path": "../ai" },
-    { "path": "../game" }
-  ]
+  "references": [{ "path": "../engine" }, { "path": "../ai" }, { "path": "../game" }]
 }

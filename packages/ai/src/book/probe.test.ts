@@ -20,7 +20,11 @@ describe('probeBook', () => {
     expect(firstKey).toBeGreaterThan(0);
 
     const pos = new Position();
-    fromFen(pos, 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1', isChecked);
+    fromFen(
+      pos,
+      'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1',
+      isChecked,
+    );
     (pos as unknown as { zobristKey: number }).zobristKey = firstKey;
 
     const mv = await probeBook(pos);

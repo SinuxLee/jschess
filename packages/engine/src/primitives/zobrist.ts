@@ -17,7 +17,7 @@ class RC4 {
     }
     let j = 0;
     for (let i = 0; i < 256; i++) {
-      j = (j + this.state[i]! + key[i % key.length]!) & 0xFF;
+      j = (j + this.state[i]! + key[i % key.length]!) & 0xff;
       this.swap(i, j);
     }
   }
@@ -29,10 +29,10 @@ class RC4 {
   }
 
   nextByte(): number {
-    this.x = (this.x + 1) & 0xFF;
-    this.y = (this.y + this.state[this.x]!) & 0xFF;
+    this.x = (this.x + 1) & 0xff;
+    this.y = (this.y + this.state[this.x]!) & 0xff;
     this.swap(this.x, this.y);
-    return this.state[(this.state[this.x]! + this.state[this.y]!) & 0xFF]!;
+    return this.state[(this.state[this.x]! + this.state[this.y]!) & 0xff]!;
   }
 
   nextLong(): number {
@@ -40,7 +40,7 @@ class RC4 {
     const n1 = this.nextByte();
     const n2 = this.nextByte();
     const n3 = this.nextByte();
-    return n0 + (n1 << 8) + (n2 << 16) + ((n3 << 24) & 0xFFFFFFFF);
+    return n0 + (n1 << 8) + (n2 << 16) + ((n3 << 24) & 0xffffffff);
   }
 }
 

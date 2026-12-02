@@ -19,29 +19,52 @@ Node 版本是 26（`.nvmrc` / `engines`），只给编辑器和工具链用，�
 ```bash
 bun install                 # 装依赖，会校验 bun.lock
 bun run dev                 # 本地开发 → http://localhost:5173/jschess/
-bun run build               # 产出 packages/app/dist
-bun run typecheck           # tsc + svelte-check
-bun run test                # vitest 全量
+
+# 质量门禁（CI 与发版跑的是同一条脚本）
+bun run verify              # 边界 → 格式 → lint → 类型 → 覆盖率 → 构建，全量
+bun run verify:fast         # 同上但跳过覆盖率与构建，改代码时高频用
+
+# 单项
+bun run test                # vitest 全量（各包自己的 config）
+bun run test:coverage       # 全仓覆盖率统计，阈值 80%
+bun run test:watch          # 监听模式，按改动重跑
 bun run lint                # eslint
+bun run lint:fix            # eslint --fix
+bun run typecheck           # tsc + svelte-check
 bun run format              # prettier 写入
+bun run format:check        # prettier 只检查
 bun run check:boundaries    # 包边界检查
+bun run build               # 产出 packages/app/dist
 ```
 
-提 PR 或推 master 前至少跑 `check:boundaries && lint && typecheck && test`，CI 就卡这四项。
+提交前跑 `bun run verify:fast`，推 tag 前跑 `bun run verify`。
 改过依赖必须提交 `bun.lock`，否则 CI 的 `--frozen-lockfile` 直接失败。
 
 ## 代码放哪
 
-| 要加的东西 | 位置 |
-|---|---|
-| 棋盘规则、FEN、评估 | `packages/engine/src/rules/` |
-| 搜索、置换表、开局库 | `packages/ai/src/search/`、`packages/ai/src/book/` |
-| 对局状态、事件、AI 协议 | `packages/game/src/` |
-| UI 组件 | `packages/app/src/lib/` |
-| Worker 入口 | `packages/app/src/workers/` |
+| 要加的东西              | 位置                                               |
+| ----------------------- | -------------------------------------------------- |
+| 棋盘规则、FEN、评估     | `packages/engine/src/rules/`                       |
+| 搜索、置换表、开局库    | `packages/ai/src/search/`、`packages/ai/src/book/` |
+| 对局状态、事件、AI 协议 | `packages/game/src/`                               |
+| UI 组件                 | `packages/app/src/lib/`                            |
+| Worker 入口             | `packages/app/src/workers/`                        |
 
 测试文件与被测文件同目录，命名 `*.test.ts`。引擎改动优先补 perft、FEN 往返、
 Zobrist golden 这类可回归断言，别只写"走一步不报错"。
+
+## 测试与覆盖率
+
+- 逻辑层（engine / ai / game）是纯函数，直接断言输入输出，不 mock 引擎内部。
+- 组件用 `@testing-library/svelte` + jsdom；`packages/app/src/test-utils/` 里有
+  可编程的 `ScriptedTransport`（假 AI 传输层）和浏览器 API 垫片，别再自己搭一套。
+- 组件测试不需要真实样式，`packages/app/vitest.config.ts` 关掉了 preprocess，
+  并内联了 `@testing-library/svelte`；这两项动了会因为 rune / vite 环境直接报错。
+- 覆盖率阈值卡在 80%（statements / branches / functions / lines），配置在
+  `vitest.coverage.config.ts`。不统计：`*.test.ts`、`__fixtures__`、`test-utils`、
+  `index.ts`（纯 re-export）、`main.ts`（启动引导）。
+- 新增业务代码必须带测试；覆盖率掉了先补测试，不要下调阈值。
+- 交互回归（多视口、真实点击、截图）用 Playwright 手动跑，不在 CI 里，因为它依赖浏览器环境。
 
 ## 部署
 
@@ -58,13 +81,13 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 
 同一次提交里把相关文档改掉，不要留"下次补"：
 
-| 改了什么 | 同步哪里 |
-|---|---|
-| 包职责、依赖方向、新增包 | `docs/ARCHITECTURE.md` |
-| 命令、工具链、Bun/Node 版本 | 本文件「命令」、`readme.md` |
-| 部署流程、CI | 本文件「部署」、`readme.md` |
-| 用户可见功能 | `readme.md` |
-| 重大取舍（为什么这么分层） | `docs/ARCHITECTURE.md` 补一节 |
+| 改了什么                    | 同步哪里                                    |
+| --------------------------- | ------------------------------------------- |
+| 包职责、依赖方向、新增包    | `docs/ARCHITECTURE.md`                      |
+| 命令、工具链、Bun/Node 版本 | 本文件「命令」、`readme.md`                 |
+| 部署流程、CI、质量门禁      | 本文件「部署」「测试与覆盖率」、`readme.md` |
+| 用户可见功能                | `readme.md`                                 |
+| 重大取舍（为什么这么分层）  | `docs/ARCHITECTURE.md` 补一节               |
 
 `readme.md` 面向使用者，本文件面向改代码的人，`docs/ARCHITECTURE.md` 面向架构约束。
 三者不互相复制内容。

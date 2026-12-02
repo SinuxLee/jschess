@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  IN_BOARD,
-  IN_FORT,
-  LEGAL_SPAN,
-  KNIGHT_PIN,
-  DYNAMIC_CHESS_VALUE,
-} from './tables';
+import { IN_BOARD, IN_FORT, LEGAL_SPAN, KNIGHT_PIN, DYNAMIC_CHESS_VALUE } from './tables';
 import { makeCoord } from './coords';
 import { PieceType } from './constants';
 
@@ -19,10 +13,10 @@ describe('tables', () => {
   });
 
   it('IN_FORT lights the 3×3 palace on each side only', () => {
-    expect(IN_FORT[makeCoord(7, 4)]).toBe(1);    // black palace
-    expect(IN_FORT[makeCoord(7, 11)]).toBe(1);   // red palace
+    expect(IN_FORT[makeCoord(7, 4)]).toBe(1); // black palace
+    expect(IN_FORT[makeCoord(7, 11)]).toBe(1); // red palace
     expect(IN_FORT[makeCoord(5, 4)]).toBe(0);
-    expect(IN_FORT[makeCoord(7, 7)]).toBe(0);    // middle no-man's-land
+    expect(IN_FORT[makeCoord(7, 7)]).toBe(0); // middle no-man's-land
     expect(IN_FORT.length).toBe(256);
   });
 

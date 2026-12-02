@@ -21,11 +21,7 @@ describe('Search — smoke test against puzzle FENs', () => {
 describe('Search — returns something on the initial position', () => {
   it('produces a legal opening move within the time budget', () => {
     const p = new Position();
-    fromFen(
-      p,
-      'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1',
-      isChecked,
-    );
+    fromFen(p, 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1', isChecked);
     const s = new Search(p);
     s.searchMain(6, 1000);
     expect(s.bestMove).not.toBe(0);

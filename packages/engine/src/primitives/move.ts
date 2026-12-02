@@ -12,7 +12,7 @@ export function makeMove(src: Square, dst: Square): Move {
 }
 
 export function moveSrc(mv: Move): Square {
-  return mv & 0xFF;
+  return mv & 0xff;
 }
 
 export function moveDst(mv: Move): Square {

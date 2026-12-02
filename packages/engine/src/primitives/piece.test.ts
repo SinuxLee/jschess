@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  sideTag,
-  oppTag,
-  pieceType,
-  isSide,
-  makePiece,
-  charToPieceType,
-} from './piece';
+import { sideTag, oppTag, pieceType, isSide, makePiece, charToPieceType } from './piece';
 import { Color, PieceType } from './constants';
 
 describe('piece', () => {

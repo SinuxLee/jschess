@@ -16,15 +16,24 @@ interface FenPieceInfo {
 }
 
 const FEN_CHAR_MAP: Readonly<Record<string, FenPieceInfo>> = {
-  k: { side: 1, type: 0 }, K: { side: 0, type: 0 },
-  a: { side: 1, type: 1 }, A: { side: 0, type: 1 },
-  b: { side: 1, type: 2 }, B: { side: 0, type: 2 },
-  e: { side: 1, type: 2 }, E: { side: 0, type: 2 },
-  n: { side: 1, type: 3 }, N: { side: 0, type: 3 },
-  h: { side: 1, type: 3 }, H: { side: 0, type: 3 },
-  r: { side: 1, type: 4 }, R: { side: 0, type: 4 },
-  c: { side: 1, type: 5 }, C: { side: 0, type: 5 },
-  p: { side: 1, type: 6 }, P: { side: 0, type: 6 },
+  k: { side: 1, type: 0 },
+  K: { side: 0, type: 0 },
+  a: { side: 1, type: 1 },
+  A: { side: 0, type: 1 },
+  b: { side: 1, type: 2 },
+  B: { side: 0, type: 2 },
+  e: { side: 1, type: 2 },
+  E: { side: 0, type: 2 },
+  n: { side: 1, type: 3 },
+  N: { side: 0, type: 3 },
+  h: { side: 1, type: 3 },
+  H: { side: 0, type: 3 },
+  r: { side: 1, type: 4 },
+  R: { side: 0, type: 4 },
+  c: { side: 1, type: 5 },
+  C: { side: 0, type: 5 },
+  p: { side: 1, type: 6 },
+  P: { side: 0, type: 6 },
 };
 
 const PIECE_TO_FEN: readonly string[] = ['K', 'A', 'B', 'N', 'R', 'C', 'P'];
@@ -94,7 +103,7 @@ export function toFen(pos: Position): string {
 }
 
 export function moveToIccsDashed(mv: number): string {
-  const src = mv & 0xFF;
+  const src = mv & 0xff;
   const dst = mv >> 8;
   const srcX = src & 15;
   const srcY = src >> 4;

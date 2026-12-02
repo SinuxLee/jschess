@@ -30,17 +30,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Check package boundaries
-        run: ./scripts/check-boundaries.sh
-
-      - name: Typecheck all packages
-        run: bun run typecheck
-
-      - name: Run all tests (incl. book parity)
-        run: bun run test
-
-      - name: Build the app
-        run: bun run --filter @jschess/app build
+      # 发版前跑与 CI 相同的门禁（含覆盖率与构建），避免带病上线
+      - name: Verify
+        run: bun run verify
 
       - name: Upload artifact for Pages
         uses: actions/upload-pages-artifact@v5

@@ -7,13 +7,13 @@
 
 ## 结构
 
-| 包 | 职责 |
-|---|---|
-| `packages/engine` | 棋盘规则、走法生成、FEN、Zobrist、子力表（纯逻辑） |
-| `packages/ai` | alpha-beta 搜索、置换表、开局库 |
-| `packages/game` | 对局编排：状态机、事件、AI 传输协议 |
-| `packages/app` | Svelte 5 + Vite 前端，含 Worker 入口与音效 |
-| `tools/headless-battle` | 无头自对弈，验证引擎链路 |
+| 包                      | 职责                                               |
+| ----------------------- | -------------------------------------------------- |
+| `packages/engine`       | 棋盘规则、走法生成、FEN、Zobrist、子力表（纯逻辑） |
+| `packages/ai`           | alpha-beta 搜索、置换表、开局库                    |
+| `packages/game`         | 对局编排：状态机、事件、AI 传输协议                |
+| `packages/app`          | Svelte 5 + Vite 前端，含 Worker 入口与音效         |
+| `tools/headless-battle` | 无头自对弈，验证引擎链路                           |
 
 依赖单向：`app → game → ai → engine`，规则见 `docs/ARCHITECTURE.md`。
 
@@ -33,4 +33,3 @@ bun run build
 
 推 tag `vX.Y.Z`，GitHub Actions 会跑检查、测试、构建并发布到 GitHub Pages。
 改代码前请先读 `AGENTS.md`。
-

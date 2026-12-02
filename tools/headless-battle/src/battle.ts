@@ -8,8 +8,7 @@
 import { Position, fromFen, toFen, isChecked, generateMoves } from '@jschess/engine';
 import { Search } from '@jschess/ai';
 
-const INITIAL_FEN =
-  'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
+const INITIAL_FEN = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
 
 export interface BattleResult {
   readonly plies: number;

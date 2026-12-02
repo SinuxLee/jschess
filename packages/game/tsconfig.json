@@ -8,7 +8,5 @@
   },
   "include": ["src/**/*"],
   "exclude": ["dist", "node_modules", "**/*.test.ts"],
-  "references": [
-    { "path": "../engine" }
-  ]
+  "references": [{ "path": "../engine" }]
 }

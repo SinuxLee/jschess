@@ -27,15 +27,23 @@ export function makePiece(type: PieceType, side: Color): number {
 
 export function charToPieceType(ch: string): PieceType {
   switch (ch.toUpperCase()) {
-    case 'K': return PieceType.KING;
-    case 'A': return PieceType.ADVISOR;
+    case 'K':
+      return PieceType.KING;
+    case 'A':
+      return PieceType.ADVISOR;
     case 'B':
-    case 'E': return PieceType.BISHOP;
+    case 'E':
+      return PieceType.BISHOP;
     case 'N':
-    case 'H': return PieceType.KNIGHT;
-    case 'R': return PieceType.ROOK;
-    case 'C': return PieceType.CANNON;
-    case 'P': return PieceType.PAWN;
-    default:  return PieceType.UNKNOWN;
+    case 'H':
+      return PieceType.KNIGHT;
+    case 'R':
+      return PieceType.ROOK;
+    case 'C':
+      return PieceType.CANNON;
+    case 'P':
+      return PieceType.PAWN;
+    default:
+      return PieceType.UNKNOWN;
   }
 }

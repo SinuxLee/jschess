@@ -6,12 +6,12 @@
 app ─► game ─► ai ─► engine
 ```
 
-| Package | Single question it answers | DOM? | Framework? |
-|---|---|---|---|
-| `@jschess/engine` | "What are the legal moves? How is this position valued?" | no | no |
-| `@jschess/ai` | "Given a position, what's the best move?" | no | no |
-| `@jschess/game` | "How is a match played — state, history, AI coordination?" | no | no |
-| `@jschess/app` | "How does the user see and interact with the game?" | yes | Svelte 5 |
+| Package           | Single question it answers                                 | DOM? | Framework? |
+| ----------------- | ---------------------------------------------------------- | ---- | ---------- |
+| `@jschess/engine` | "What are the legal moves? How is this position valued?"   | no   | no         |
+| `@jschess/ai`     | "Given a position, what's the best move?"                  | no   | no         |
+| `@jschess/game`   | "How is a match played — state, history, AI coordination?" | no   | no         |
+| `@jschess/app`    | "How does the user see and interact with the game?"        | yes  | Svelte 5   |
 
 ## Inviolable Rules
 
@@ -27,3 +27,19 @@ app ─► game ─► ai ─► engine
 2. `exports` field — hides internals not meant for other packages.
 3. `eslint-plugin-import` + `no-restricted-imports` — pattern rules on top of 1+2.
 4. `scripts/check-boundaries.sh` in CI — plain grep that can't be silenced by `eslint-disable`.
+
+## 终局判定（`engine/rules/outcome.ts`）
+
+每走完一手，`GameStore` 调一次 `adjudicate(pos)`，返回 null 或下面四种之一：
+
+| 结果              | 触发条件                                    | 判罚                                   |
+| ----------------- | ------------------------------------------- | -------------------------------------- |
+| `checkmate`       | 被将军且无合法着法                          | 被将方负                               |
+| `stalemate`       | **未被**将军但无合法着法                    | 无着可走方负（象棋的困毙是负，不是和） |
+| `perpetual-check` | 同一局面出现 3 次，且循环内一方每步都在将军 | 长将方负                               |
+| `repetition`      | 同一局面出现 3 次，其余情形                 | 和棋                                   |
+
+实现要点：重复检测只看 `moveStack`，遇到吃子或空着就截断（不可逆着法之后不可能再回到前局面）；
+判断「谁在将军」用半步奇偶推 `mover`，不额外存状态。
+
+终局后 `GameStore.isOver` 为 true：不再向 AI 索要着法、不接受落子；悔棋/跳步会清掉该状态。

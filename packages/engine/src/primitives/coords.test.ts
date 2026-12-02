@@ -19,7 +19,7 @@ import { Color } from './constants';
 describe('coords', () => {
   it('makeCoord packs (x,y) as (y << 4) | x', () => {
     expect(makeCoord(3, 3)).toBe(0x33);
-    expect(makeCoord(11, 12)).toBe(0xCB);
+    expect(makeCoord(11, 12)).toBe(0xcb);
   });
 
   it('getX / getY unpack', () => {

@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  MOVE_NONE,
-  makeMove,
-  moveSrc,
-  moveDst,
-  mirrorMove,
-  moveToIccs,
-} from './move';
+import { MOVE_NONE, makeMove, moveSrc, moveDst, mirrorMove, moveToIccs } from './move';
 import { makeCoord } from './coords';
 
 describe('move', () => {
@@ -18,23 +11,23 @@ describe('move', () => {
     const src = makeCoord(3, 3);
     const dst = makeCoord(9, 10);
     const mv = makeMove(src, dst);
-    expect(mv & 0xFF).toBe(src);
+    expect(mv & 0xff).toBe(src);
     expect(mv >> 8).toBe(dst);
   });
 
   it('moveSrc / moveDst unpack', () => {
-    const mv = makeMove(0x33, 0xCB);
+    const mv = makeMove(0x33, 0xcb);
     expect(moveSrc(mv)).toBe(0x33);
-    expect(moveDst(mv)).toBe(0xCB);
+    expect(moveDst(mv)).toBe(0xcb);
   });
 
   it('mirrorMove mirrors both endpoints across col 7', () => {
-    const src = makeCoord(3, 5);    // x=3
-    const dst = makeCoord(3, 10);   // x=3
+    const src = makeCoord(3, 5); // x=3
+    const dst = makeCoord(3, 10); // x=3
     const mv = makeMove(src, dst);
     const mirrored = mirrorMove(mv);
-    expect((mirrored & 0xFF) & 0xF).toBe(11);
-    expect((mirrored >> 8) & 0xF).toBe(11);
+    expect(mirrored & 0xff & 0xf).toBe(11);
+    expect((mirrored >> 8) & 0xf).toBe(11);
   });
 
   it('moveToIccs returns a 4-char ICCS string', () => {

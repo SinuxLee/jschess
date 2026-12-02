@@ -18,13 +18,27 @@ describe('GameEvent union is exhaustively switchable', () => {
     const ev: GameEvent = { type: 'moveApplied', mv: 0x4433, capture: false, wav: WAV.MOVE };
     // Compile-time check: this block must typecheck.
     switch (ev.type) {
-      case 'moveApplied':  expect(ev.mv).toBe(0x4433); break;
-      case 'capture':      expect(ev).toBeDefined(); break;
-      case 'check':        expect(ev).toBeDefined(); break;
-      case 'mate':         expect(ev).toBeDefined(); break;
-      case 'draw':         expect(ev).toBeDefined(); break;
-      case 'illegalAttempt': expect(ev).toBeDefined(); break;
-      case 'stateChanged': expect(ev).toBeDefined(); break;
+      case 'moveApplied':
+        expect(ev.mv).toBe(0x4433);
+        break;
+      case 'capture':
+        expect(ev).toBeDefined();
+        break;
+      case 'check':
+        expect(ev).toBeDefined();
+        break;
+      case 'mate':
+        expect(ev).toBeDefined();
+        break;
+      case 'draw':
+        expect(ev).toBeDefined();
+        break;
+      case 'illegalAttempt':
+        expect(ev).toBeDefined();
+        break;
+      case 'stateChanged':
+        expect(ev).toBeDefined();
+        break;
       default: {
         const _exhaustive: never = ev;
         void _exhaustive;

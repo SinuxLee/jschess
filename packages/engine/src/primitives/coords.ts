@@ -10,7 +10,7 @@ export function makeCoord(x: number, y: number): Square {
 }
 
 export function getX(sq: Square): number {
-  return sq & 0xF;
+  return sq & 0xf;
 }
 
 export function getY(sq: Square): number {
@@ -23,17 +23,17 @@ export function flipSq(sq: Square): Square {
 
 export function mirrorSq(sq: Square): Square {
   // Flip x around col 7: new_x = (Range.LEFT + Range.RIGHT) - x = 14 - x
-  return (sq & 0xF0) | ((Range.LEFT + Range.RIGHT) - (sq & 0xF));
+  return (sq & 0xf0) | (Range.LEFT + Range.RIGHT - (sq & 0xf));
 }
 
 export function isOnBoard(sq: Square): boolean {
-  const x = sq & 0xF;
+  const x = sq & 0xf;
   const y = sq >> 4;
   return x >= Range.LEFT && x <= Range.RIGHT && y >= Range.TOP && y <= Range.BOTTOM;
 }
 
 export function isInFort(sq: Square): boolean {
-  const x = sq & 0xF;
+  const x = sq & 0xf;
   const y = sq >> 4;
   // Black palace: y in [3..5], x in [6..8]
   if (x >= 6 && x <= 8 && y >= 3 && y <= 5) return true;
@@ -43,16 +43,16 @@ export function isInFort(sq: Square): boolean {
 }
 
 export function sameRow(a: Square, b: Square): boolean {
-  return (a & 0xF0) === (b & 0xF0);
+  return (a & 0xf0) === (b & 0xf0);
 }
 
 export function sameCol(a: Square, b: Square): boolean {
-  return (a & 0xF) === (b & 0xF);
+  return (a & 0xf) === (b & 0xf);
 }
 
 export function sameHalf(a: Square, b: Square): boolean {
   // Divide at mid: y<=7 is black half, y>=8 is red half.
-  return ((a >> 4) < 8) === ((b >> 4) < 8);
+  return a >> 4 < 8 === b >> 4 < 8;
 }
 
 export function isEnemyHalf(sq: Square, side: Color): boolean {
@@ -67,7 +67,7 @@ export function isSelfHalf(sq: Square, side: Color): boolean {
 
 export function sqToIccs(sq: Square): string {
   // Legacy notation: col 3..11 → 'a'..'i'; row 3..12 → '9'..'0' (top=9, bottom=0).
-  const x = sq & 0xF;
+  const x = sq & 0xf;
   const y = sq >> 4;
   const file = String.fromCharCode('a'.charCodeAt(0) + (x - Range.LEFT));
   const rank = String.fromCharCode('0'.charCodeAt(0) + (Range.BOTTOM - y));

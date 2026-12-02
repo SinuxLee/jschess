@@ -10,7 +10,7 @@ import { loadBook } from './loader';
 let _state = (Date.now() ^ 0x9e3779b9) >>> 0;
 
 export function resetProbeRng(seed: number): void {
-  _state = (seed >>> 0) || 1;
+  _state = seed >>> 0 || 1;
 }
 
 function _rand(): number {

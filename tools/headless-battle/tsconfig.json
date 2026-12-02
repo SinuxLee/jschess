@@ -6,8 +6,5 @@
     "noEmit": true
   },
   "include": ["src/**/*.ts"],
-  "references": [
-    { "path": "../../packages/engine" },
-    { "path": "../../packages/ai" }
-  ]
+  "references": [{ "path": "../../packages/engine" }, { "path": "../../packages/ai" }]
 }

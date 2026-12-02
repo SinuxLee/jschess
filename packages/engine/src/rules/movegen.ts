@@ -129,7 +129,8 @@ export function generateMoves(pos: Position): number[] {
         }
         break;
       }
-      default: break;
+      default:
+        break;
     }
   }
 
