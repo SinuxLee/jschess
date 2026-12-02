@@ -13,6 +13,7 @@ import {
   moveSrc,
   adjudicate,
   outcomeWinner,
+  chineseMove,
   WAV,
   type GameEvent,
   type GameOutcome,
@@ -79,6 +80,14 @@ export interface GameStoreSnapshot extends GameState {
   readonly computer: -1 | 0 | 1 | 2;
   /** 终局结果；未结束为 null。 */
   readonly outcome: GameOutcome | null;
+  /** 每一手的著法（中式记谱），下标对齐 ply-1。 */
+  readonly notations: readonly string[];
+  /** 着法历史（打包后的 mv），用于存档恢复。 */
+  readonly history: readonly number[];
+  /** 本局起始 FEN（让位局不同），存档需要。 */
+  readonly startFen: string;
+  /** 当前走棋方是否被将军（棋盘据此把将/帅标红）。 */
+  readonly inCheck: boolean;
 }
 
 export class GameStore {
@@ -89,6 +98,10 @@ export class GameStore {
   private _plies = 0;
   /** Ordered move history (length === _plies after every stable point). */
   private _history: number[] = [];
+  /** 与 _history 一一对应的中文记谱，悔棋/跳步时同步增删。 */
+  private _notations: string[] = [];
+  /** 本局起始 FEN，重开或恢复存档时更新。 */
+  private _startFen: string = INITIAL_FEN;
   private _mode: AIMode = 0;
   private _level: Level = 0;
   private _handicap: Handicap = 0;
@@ -102,7 +115,8 @@ export class GameStore {
     this._level = opts.level ?? 0;
     this._handicap = opts.handicap ?? 0;
     this._animated = opts.animated ?? true;
-    fromFen(this._pos, opts.initialFen ?? INITIAL_FEN, isChecked);
+    this._startFen = opts.initialFen ?? INITIAL_FEN;
+    fromFen(this._pos, this._startFen, isChecked);
   }
 
   get state(): GameStoreSnapshot {
@@ -117,6 +131,10 @@ export class GameStore {
       animated: this._animated,
       computer: this._computer,
       outcome: this._outcome,
+      notations: this._notations,
+      history: this._history,
+      startFen: this._startFen,
+      inCheck: this._pos.inCheck(),
     };
   }
 
@@ -175,9 +193,11 @@ export class GameStore {
    */
   restart(fen?: string): void {
     const startup = fen ?? STARTUP_FEN[this._handicap];
+    this._startFen = startup;
     fromFen(this._pos, startup, isChecked);
     this._plies = 0;
     this._history = [];
+    this._notations = [];
     this._phase = GamePhase.IDLE;
     this._outcome = null;
     this._bus.emit({ type: 'stateChanged', state: phaseLabel(this._phase) });
@@ -199,6 +219,8 @@ export class GameStore {
 
     this._transition(GamePhase.ANIMATING);
     const captured = this._pos.squares[moveDst(mv)] ?? 0;
+    // 记谱要看「走之前」的局面（前/后取决于同线还有没有同名子）
+    const notation = chineseMove(this._pos, mv);
     const applied = this._pos.makeMove(mv, isChecked);
     if (!applied) {
       this._transition(GamePhase.IDLE);
@@ -208,6 +230,7 @@ export class GameStore {
 
     this._plies++;
     this._history.push(mv);
+    this._notations.push(notation);
     this._emitMoveEvents(mv, captured !== 0);
     this._transition(GamePhase.IDLE);
     return true;
@@ -237,9 +260,11 @@ export class GameStore {
 
     this._transition(GamePhase.ANIMATING);
     const captured = this._pos.squares[moveDst(mv)] ?? 0;
+    const notation = chineseMove(this._pos, mv);
     this._pos.makeMove(mv, isChecked);
     this._plies++;
     this._history.push(mv);
+    this._notations.push(notation);
     this._emitMoveEvents(mv, captured !== 0);
     this._transition(GamePhase.IDLE);
     return true;
@@ -257,6 +282,30 @@ export class GameStore {
   }
 
   /**
+   * 从当前局面重放一段历史，用于恢复存档。
+   *
+   * 遇到第一手非法着法就停下（存档可能来自旧版本或已损坏），返回实际重放的步数。
+   * 不发 restart，避免恢复时播「新开一局」音效；只发一个静音的 restored 让 UI 同步局面。
+   */
+  replay(moves: readonly number[]): number {
+    if (this._phase !== GamePhase.IDLE) return 0;
+    let applied = 0;
+    for (const mv of moves) {
+      if (!this._isLegal(mv)) break;
+      const notation = chineseMove(this._pos, mv);
+      if (!this._pos.makeMove(mv, isChecked)) break;
+      this._plies++;
+      this._history.push(mv);
+      this._notations.push(notation);
+      applied++;
+    }
+    if (applied === 0) return 0;
+    this._outcome = adjudicate(this._pos) ?? null;
+    this._bus.emit({ type: 'restored', fen: toFen(this._pos), plies: this._plies });
+    return applied;
+  }
+
+  /**
    * 悔棋。若悔完轮到 AI（说明 AI 刚应过一手），再退一步，
    * 让人类回到自己上一步之前重新选择。
    */
@@ -264,20 +313,23 @@ export class GameStore {
     if (this._plies === 0) return;
     if (this._phase !== GamePhase.IDLE) return;
 
-    this._pos.undoMakeMove();
-    this._plies--;
-    this._history.pop();
+    const reopened = this.isOver;
+    let undone = 0;
 
-    // If the AI was about to move next, that implies the AI just moved and
-    // the turn has flipped back to the human. Undo the AI's move too.
-    if (this._plies > 0 && this.shouldAIMove()) {
+    const undoOne = (): void => {
       this._pos.undoMakeMove();
       this._plies--;
       this._history.pop();
-    }
+      this._notations.pop();
+      undone++;
+    };
+
+    undoOne();
+    // 退完发现轮到 AI（说明 AI 刚应过一手）就再退一步，让人类回到自己上一步之前
+    if (this._plies > 0 && this.shouldAIMove()) undoOne();
 
     this._outcome = null;
-    this._bus.emit({ type: 'retract', plies: this._plies });
+    this._bus.emit({ type: 'retract', plies: this._plies, undone, reopened });
   }
 
   /**
@@ -297,13 +349,16 @@ export class GameStore {
     }
     const replay = this._history.slice(0, target);
     this._history = [];
+    this._notations = [];
     for (const mv of replay) {
+      const notation = chineseMove(this._pos, mv);
       if (!this._pos.makeMove(mv, isChecked)) break;
       this._plies++;
       this._history.push(mv);
+      this._notations.push(notation);
     }
     this._outcome = null;
-    this._bus.emit({ type: 'retract', plies: this._plies });
+    this._bus.emit({ type: 'retract', plies: this._plies, undone: 0, reopened: false });
   }
 
   // --- private -----------------------------------------------------------

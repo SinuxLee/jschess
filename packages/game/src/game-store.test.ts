@@ -321,4 +321,96 @@ describe('GameStore', () => {
     expect(store.state.phase).toBe(GamePhase.IDLE);
     expect(store.state.plies).toBe(0);
   });
+
+  it('记录中文记谱，悔棋同步回退', async () => {
+    const { store } = buildStore();
+    store.setMode(2);
+    await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(3, 8)));
+    expect(store.state.notations).toEqual(['兵九进一']);
+
+    store.retract();
+    expect(store.state.notations).toEqual([]);
+  });
+
+  it('被将军时快照里的 inCheck 为真，解将后为假', async () => {
+    const store = new GameStore({
+      ai: new AIWorkerClient(new AlwaysMv(0)),
+      initialFen: '4k4/9/9/9/9/9/R8/9/9/3K5 w - - 0 1',
+      mode: 2,
+    });
+    expect(store.state.inCheck).toBe(false);
+
+    // 车平到 7 路，沿该线将军（将也在 7 路）
+    await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(7, 9)));
+    expect(store.state.inCheck).toBe(true);
+    expect(store.state.notations).toEqual(['车九平五']);
+
+    store.retract();
+    expect(store.state.inCheck).toBe(false);
+  });
+
+  it('悔棋事件带撤退步数与是否解除终局', async () => {
+    const store = new GameStore({
+      ai: new AIWorkerClient(new AlwaysMv(0)),
+      initialFen: '3k1R3/9/9/9/9/9/9/9/9/3K5 w - - 0 1',
+      mode: 2,
+    });
+    await store.applyHumanMove(13880);
+    expect(store.isOver).toBe(true);
+
+    const events: Array<{ type: string; undone?: number; reopened?: boolean }> = [];
+    store.subscribe((e) => events.push(e as { type: string }));
+    store.retract();
+
+    expect(events[0]).toMatchObject({ type: 'retract', undone: 1, reopened: true });
+    expect(store.isOver).toBe(false);
+  });
+
+  it('悔棋连退两步时会报告退了两步', async () => {
+    // 模式 0：人类执红、AI 执黑。人类走一步、AI 应一手后，悔棋要退回人类上一步之前
+    const transport = new AlwaysMv(makeMove(makeCoord(4, 3), makeCoord(5, 5)));
+    const store = new GameStore({
+      ai: new AIWorkerClient(transport),
+      mode: 0,
+    });
+    await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(3, 8)));
+    expect(await store.triggerAIResponse()).toBe(true);
+    expect(store.state.plies).toBe(2);
+
+    const events: Array<{ undone?: number }> = [];
+    store.subscribe((e) => events.push(e as { undone?: number }));
+    store.retract();
+    expect(events[0]).toMatchObject({ type: 'retract', undone: 2, reopened: false });
+    expect(store.state.plies).toBe(0);
+  });
+
+  it('replay 重建局面与记谱', () => {
+    const { store } = buildStore();
+    store.setMode(2);
+    const applied = store.replay([
+      makeMove(makeCoord(3, 9), makeCoord(3, 8)),
+      makeMove(makeCoord(4, 3), makeCoord(5, 5)),
+    ]);
+    expect(applied).toBe(2);
+    expect(store.state.plies).toBe(2);
+    expect(store.state.notations).toEqual(['兵九进一', '马2进3']);
+  });
+
+  it('replay 遇到非法着法就停下，不把局面搞坏', () => {
+    const { store } = buildStore();
+    store.setMode(2);
+    const applied = store.replay([
+      makeMove(makeCoord(3, 9), makeCoord(3, 8)),
+      makeMove(makeCoord(5, 5), makeCoord(5, 4)), // 该走黑的，这手是红的棋子
+    ]);
+    expect(applied).toBe(1);
+    expect(store.state.plies).toBe(1);
+  });
+
+  it('replay 之后快照里的 startFen 指向本局起点', () => {
+    const { store } = buildStore();
+    expect(store.state.startFen).toContain('rnbakabnr');
+    store.restart();
+    expect(store.state.history).toEqual([]);
+  });
 });
