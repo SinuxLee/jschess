@@ -115,6 +115,10 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
   `store.subscribe`，`Controls.svelte` 是现成范例。
 - `engine`、`ai` 是纯逻辑，不许碰 `window`/`document`/`localStorage`，边界脚本会拦。
 - 开局库只按 32 位 zobristKey 建索引，改 key 计算会连带打空整本库。
-- 对局结束后（`GameStore.isOver`，目前只有将死）`shouldAIMove()` 返回 false、
-  `applyHumanMove` 直接拒绝；悔棋/跳步会清掉该标志。新增终局类型（困毙、长将）
-  时记得一起维护，否则会在终局后继续向 Worker 索要着法。
+- 终局判定集中在 `engine/rules/outcome.ts`（将死 / 困毙 / 长将 / 重复和棋）。
+  `GameStore.isOver` 为 true 后 `shouldAIMove()` 与 `applyHumanMove` 都拒绝，
+  悔棋/跳步清除。新增终局类型要同时改 `adjudicate` 与 `Toast.svelte` 的文案。
+- 走子动画：棋子**先渲染在终点**，再用 `transform: translate3d` 从起点推入，
+  时长与缓动在 `lib/move-animation.ts`（220–360ms，按格数递增）。
+  别改回 `setTimeout` 固定步数循环，也别用 `left/top` 做位移——每帧重排，
+  手机端会掉帧；连续两步靠 `animToken` 让新动画接管旧的。

@@ -27,8 +27,8 @@ describe('Board', () => {
 
     await fireEvent.click(cell(AHEAD));
     await waitFor(() => expect(store.state.plies).toBe(1));
-    // 落子后高亮清空
-    await waitFor(() => expect(document.querySelectorAll('.cell.highlighted')).toHaveLength(0));
+    // 落下后选中态清掉，只留最后一步的起终点高亮
+    await waitFor(() => expect(document.querySelectorAll('.cell.highlighted')).toHaveLength(2));
   });
 
   it('再点一次同一颗棋是取消选择', async () => {
@@ -92,12 +92,58 @@ describe('Board', () => {
     expect(el.style.top).toBeTruthy();
   });
 
-  it('走子动画结束后高亮停在最后一步', async () => {
+  it('走子时给落点格子加位移，动画结束归位', async () => {
     const { store } = makeStore({ mode: 2 });
     render(Board, { store });
     store.setAnimated(true);
     await store.applyHumanMove(makeMove(RED_PAWN, AHEAD));
-    // 动画期间/结束后都不应抛错，最后一步的两格被标记
-    await waitFor(() => expect(store.state.plies).toBe(1));
+
+    // 棋子直接落在终点，位移从起点反向推入，靠 transform 播动画
+    const dstCell = cell(AHEAD);
+    await waitFor(() => expect(dstCell.classList.contains('moving')).toBe(true));
+    expect(dstCell.style.transform).toContain('translate3d');
+    expect(dstCell.style.transform).not.toContain('translate3d(0.00px, 0.00px');
+
+    // 一段时间后动画收尾，位移清掉
+    await waitFor(() => expect(cell(AHEAD).classList.contains('moving')).toBe(false), {
+      timeout: 2000,
+    });
+    expect(cell(AHEAD).style.transform).toBe('');
+  });
+
+  it('系统要求降级动效时不播动画，棋子直接落位', async () => {
+    const { store } = makeStore({ mode: 2 });
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('reduce'),
+      media: q,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(Board, { store });
+      store.setAnimated(true);
+      await store.applyHumanMove(makeMove(RED_PAWN, AHEAD));
+      await waitFor(() => expect(store.state.plies).toBe(1));
+      expect(document.querySelectorAll('.cell.moving')).toHaveLength(0);
+      expect(cell(AHEAD).style.transform).toBe('');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('重开时中断进行中的动画，不残留位移', async () => {
+    const { store } = makeStore({ mode: 2 });
+    render(Board, { store });
+    store.setAnimated(true);
+    await store.applyHumanMove(makeMove(RED_PAWN, AHEAD));
+    await waitFor(() => expect(cell(AHEAD).classList.contains('moving')).toBe(true));
+
+    store.restart();
+    await waitFor(() => expect(cell(AHEAD).classList.contains('moving')).toBe(false));
   });
 });

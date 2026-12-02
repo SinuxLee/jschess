@@ -27,6 +27,7 @@
     outcomeWinner,
     type GameEvent,
   } from '@jschess/engine';
+  import { moveDuration, easeInOutCubic, moveLift, prefersReducedMotion } from './move-animation';
 
   const BOARD_W = 521;
   const BOARD_H = 577;
@@ -36,10 +37,11 @@
   const THINK = 32;
   const THINK_LEFT = (BOARD_W - THINK) >> 1; // 244
   const THINK_TOP = (BOARD_H - THINK) >> 1; // 272
-  const ANIM_STEPS = 8;
-  const ANIM_FRAME_MS = 16;
-  const MATE_STEPS = 8;
-  const MATE_FRAME_MS = 50;
+  /** 将死抖动：总时长与摆动次数。 */
+  const MATE_MS = 520;
+  const MATE_SWINGS = 3;
+  /** 抖动幅度上限（521×577 坐标系里的像素）。 */
+  const MATE_AMPLITUDE = 9;
   /** 卡片内边距，与 app.css 的 #game_board padding 保持一致。 */
   const CARD_PAD = 8;
   /** 放大上限：素材是 gif，再大就开始糊。 */
@@ -74,11 +76,19 @@
   let phase = $state(store.state.phase);
   let sqSelected = $state(0);
   let lastMotion = $state(0);
-  /** When non-null, piece at this sq is mid-animation; its img gets nudged. */
+  /**
+   * 正在播放动画的格子（引擎坐标）。位移用 translate 施加，不动 left/top，
+   * 避免每帧触发布局；偏移量是相对「棋子已落位」的位置往回推的。
+   */
   let animSq = $state<number | null>(null);
   let animOffsetX = $state(0);
   let animOffsetY = $state(0);
+  let animScale = $state(1);
   let animZ = $state(0);
+  /** 动画代号：新动画一起就作废旧动画的循环，避免两条时间轴抢同一组偏移量。 */
+  let animToken = 0;
+  /** 最近一次走子动画的 Promise，将死抖动要等它落位之后再开始。 */
+  let moveAnim: Promise<void> = Promise.resolve();
   /** When non-null, swap piece at this sq to the mated-king sprite. */
   let mateSq = $state<number | null>(null);
   let mateSide = $state<'r' | 'b'>('r');
@@ -99,15 +109,23 @@
       fen = store.state.fen;
       sqSelected = 0;
       lastMotion = 0;
-      animSq = null;
+      // 作废进行中的动画，否则它会在新局面上继续写偏移量
+      animToken++;
+      resetAnim();
       mateSq = null;
       return;
     }
     if (e.type === 'moveApplied') {
-      if (animated) await runMoveAnimation(e.mv);
+      // 先落位再插动画：offset 从「已落位的终点」往回推到起点，动画跑完自然接上。
+      // 这样状态永远是最新的，连续两步（双机对弈）也不会因为旧的 await 而滞后。
+      const src = moveSrc(e.mv);
+      const dst = moveDst(e.mv);
       fen = store.state.fen;
       lastMotion = e.mv;
       sqSelected = 0;
+      if (animated && !prefersReducedMotion()) {
+        moveAnim = runMoveAnimation(src, dst);
+      }
       return;
     }
     if (e.type === 'gameOver') {
@@ -129,54 +147,79 @@
         }
         if (found !== 0) break;
       }
-      if (animated && found !== 0) {
+      if (animated && found !== 0 && !prefersReducedMotion()) {
+        await moveAnim;
         await runMateAnimation(found, sideToMate === 0 ? 'r' : 'b');
       }
     }
   }
 
-  async function runMoveAnimation(mv: number): Promise<void> {
-    const src = moveSrc(mv);
-    const dst = moveDst(mv);
+  /**
+   * 走子动画：棋子已渲染在终点，从起点位置滑入。
+   *
+   * 用 rAF 时间轴而不是固定步数 + setTimeout：帧率不同（60/120Hz）时快慢一致，
+   * 也能吃到浏览器合成的 transform，不触发每帧重排。
+   */
+  async function runMoveAnimation(src: number, dst: number): Promise<void> {
     const dSrc = display(src);
     const dDst = display(dst);
-    const xSrc = uiX(dSrc);
-    const ySrc = uiY(dSrc);
-    const xDst = uiX(dDst);
-    const yDst = uiY(dDst);
-    animSq = src;
+    const fromX = uiX(dSrc) - uiX(dDst);
+    const fromY = uiY(dSrc) - uiY(dDst);
+    const dist = Math.max(Math.abs(getX(dDst) - getX(dSrc)), Math.abs(getY(dDst) - getY(dSrc)));
+    const duration = moveDuration(dist);
+
+    const token = ++animToken;
+    animSq = dst;
     animZ = 256;
-    for (let i = ANIM_STEPS - 1; i > 0; i--) {
-      const nx = Math.floor((xSrc * i + xDst * (ANIM_STEPS - i)) / ANIM_STEPS + 0.5);
-      const ny = Math.floor((ySrc * i + yDst * (ANIM_STEPS - i)) / ANIM_STEPS + 0.5);
-      animOffsetX = nx - xSrc;
-      animOffsetY = ny - ySrc;
-      await sleep(ANIM_FRAME_MS);
+
+    const start = performance.now();
+    for (;;) {
+      const t = Math.min(1, (performance.now() - start) / duration);
+      const eased = easeInOutCubic(t);
+      animOffsetX = fromX * (1 - eased);
+      animOffsetY = fromY * (1 - eased);
+      animScale = 1 + moveLift(eased);
+      if (t >= 1) break;
+      await nextFrame();
+      if (token !== animToken) return; // 被新动画接管，交给它收尾
     }
-    animOffsetX = 0;
-    animOffsetY = 0;
-    animZ = 0;
-    animSq = null;
+    resetAnim();
   }
 
+  /** 终局抖动：败方将/帅左右摆几下，幅度随时间衰减。 */
   async function runMateAnimation(sq: number, side: 'r' | 'b'): Promise<void> {
-    const dSq = display(sq);
+    const token = ++animToken;
     animSq = sq;
     animZ = 256;
-    for (let i = 0; i < MATE_STEPS; i++) {
-      animOffsetX = (i & 1) === 0 ? i * 2 : -i * 2;
-      await sleep(MATE_FRAME_MS);
+
+    const start = performance.now();
+    for (;;) {
+      const t = Math.min(1, (performance.now() - start) / MATE_MS);
+      const decay = (1 - t) * MATE_AMPLITUDE;
+      animOffsetX = Math.sin(t * Math.PI * 2 * MATE_SWINGS) * decay;
+      if (t >= 1) break;
+      await nextFrame();
+      if (token !== animToken) return;
     }
-    animOffsetX = 0;
-    animOffsetY = 0;
-    animZ = 0;
-    animSq = null;
-    mateSq = dSq;
+    resetAnim();
+    mateSq = display(sq);
     mateSide = side;
   }
 
-  function sleep(ms: number): Promise<void> {
-    return new Promise((r) => setTimeout(r, ms));
+  function resetAnim(): void {
+    animOffsetX = 0;
+    animOffsetY = 0;
+    animScale = 1;
+    animZ = 0;
+    animSq = null;
+  }
+
+  /** 下一帧；没有 rAF 的环境（jsdom 非可视模式）退回定时器。 */
+  function nextFrame(): Promise<void> {
+    return new Promise((resolve) => {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+      else setTimeout(resolve, 16);
+    });
   }
 
   function display(sq: number): number {
@@ -277,8 +320,12 @@
         <button
           class="cell"
           class:highlighted={cell.highlighted}
-          style:left="{cell.x + (isAnim ? animOffsetX : 0)}px"
-          style:top="{cell.y + (isAnim ? animOffsetY : 0)}px"
+          class:moving={isAnim}
+          style:left="{cell.x}px"
+          style:top="{cell.y}px"
+          style:transform={isAnim
+            ? `translate3d(${animOffsetX.toFixed(2)}px, ${animOffsetY.toFixed(2)}px, 0) scale(${animScale.toFixed(3)})`
+            : undefined}
           style:z-index={isAnim ? animZ : 0}
           aria-label="cell-{cell.sq}"
           onclick={() => onCellClick(cell.sq)}
@@ -325,6 +372,13 @@
     width: 57px;
     height: 57px;
     display: block;
+  }
+  /* 移动中的棋子抬起来：投影让「在动」这件事一眼看得出来 */
+  .cell.moving {
+    will-change: transform;
+  }
+  .cell.moving img {
+    filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.32));
   }
   .cell.highlighted img {
     background-image: url('/jschess/images/oos.gif');
