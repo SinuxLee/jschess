@@ -70,6 +70,23 @@ describe('Board', () => {
     await waitFor(() => expect(document.querySelector('.thinking')).toBeNull());
   });
 
+  it('被将军时把将/帅那一格标上红环', async () => {
+    const { store } = makeStore({
+      fen: '4k4/9/9/9/9/9/R8/9/9/3K5 w - - 0 1',
+      mode: 2,
+    });
+    render(Board, { store });
+    expect(document.querySelectorAll('.cell.in-check')).toHaveLength(0);
+
+    // 车九平五，沿 5 路将军（黑将在 5 路）
+    await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(7, 9)));
+    flushSync();
+    const rings = document.querySelectorAll('.cell.in-check');
+    expect(rings).toHaveLength(1);
+    // 高亮的是黑将所在格 (7,3)
+    expect(rings[0]!.getAttribute('aria-label')).toBe(`cell-${makeCoord(7, 3)}`);
+  });
+
   it('悔棋后棋盘回到上一步的样子', async () => {
     const { store } = makeStore({ mode: 2 });
     render(Board, { store });

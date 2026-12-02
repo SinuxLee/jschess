@@ -42,6 +42,8 @@ class FakeWorker {
 const originalWorker = globalThis.Worker;
 
 beforeEach(() => {
+  // 每个用例从干净的存档开始，否则上一个用例存的半局会弹续局条
+  localStorage.clear();
   FakeWorker.instances = [];
   FakeWorker.nextReply = 0x5534; // 黑方马 (4,3)->(5,5)：src 0x34 | dst 0x55 << 8
   (globalThis as Record<string, unknown>).Worker = FakeWorker;

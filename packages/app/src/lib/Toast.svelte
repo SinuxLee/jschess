@@ -1,11 +1,12 @@
 <script lang="ts">
   /**
-   * Toast — 居中浮层提示，订阅 GameStore 事件播报将军/胜负/和棋/非法着法。
+   * Toast — 居中浮层提示，播报将军与非法着法。
+   * 终局不在这里播：由 ResultCard 承担，避免同一结果说两遍。
    * 样式契约：.toast-notification + .show（200ms 过渡、居中、z-index 9999），见 app.css。
    */
   import type { GameStore } from '@jschess/game';
   import type { GameEvent } from '@jschess/engine';
-  import { COPY, illegalText, humanSideOf, resultToast } from '../copy';
+  import { COPY, illegalText } from '../copy';
 
   const { store }: { store: GameStore } = $props();
 
@@ -31,16 +32,6 @@
     const off = store.subscribe((e: GameEvent) => {
       if (e.type === 'check') {
         trigger(COPY.toast.check, 1200);
-      } else if (e.type === 'gameOver') {
-        const snap = store.state;
-        trigger(
-          resultToast(e.outcome, {
-            humanSide: humanSideOf(snap.computer),
-            plies: snap.plies,
-            hasAI: snap.computer !== -1,
-          }),
-          3500,
-        );
       } else if (e.type === 'illegalAttempt') {
         trigger(illegalText(e.reason), 1200);
       }

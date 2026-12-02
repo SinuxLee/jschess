@@ -57,15 +57,9 @@ describe('Toast', () => {
     expect(screen.getByText('AI 出错了，请重新走一步')).toBeTruthy();
   });
 
-  it.each<[GameOutcome, -1 | 0 | 1 | 2, string]>([
-    [{ kind: 'checkmate', winner: 0 }, 1, '你赢了 · 将死对方'],
-    [{ kind: 'checkmate', winner: 0 }, 0, '你输了 · 被将死'],
-    [{ kind: 'stalemate', winner: 1 }, -1, '黑方胜 · 红方困毙'],
-    [{ kind: 'perpetual-check', winner: 0 }, 2, '红方胜 · 黑方长将判负'],
-    [{ kind: 'repetition' }, 1, '和棋 · 三次重复'],
-  ])('终局文案：%j（computer=%i）→ %s', (outcome, computer, text) => {
-    const store = setup(computer);
-    store.emit({ type: 'gameOver', outcome, wav: 'mate' });
-    expect(screen.getByText(text)).toBeTruthy();
+  it('终局不再弹浮层，交给结算卡说', () => {
+    const store = setup(1);
+    store.emit({ type: 'gameOver', outcome: { kind: 'checkmate', winner: 0 }, wav: 'mate' });
+    expect(document.querySelector('.toast-notification')).toBeNull();
   });
 });

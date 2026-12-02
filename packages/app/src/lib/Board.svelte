@@ -105,7 +105,7 @@
       animated = store.state.animated;
       return;
     }
-    if (e.type === 'restart' || e.type === 'retract') {
+    if (e.type === 'restart' || e.type === 'retract' || e.type === 'restored') {
       fen = store.state.fen;
       sqSelected = 0;
       lastMotion = 0;
@@ -305,6 +305,19 @@
   }
 
   const showThink = $derived(phase === 'THINKING');
+
+  /** 被将军一方的将/帅所在格；0 表示没人被将。 */
+  const checkSq = $derived.by(() => {
+    if (!pos.inCheck()) return 0;
+    const tag = sideTag(pos.sdPlayer as 0 | 1);
+    for (let y = 3; y <= 12; y++) {
+      for (let x = 3; x <= 11; x++) {
+        const sq = makeCoord(x, y);
+        if ((pos.squares[sq] ?? 0) === tag) return sq;
+      }
+    }
+    return 0;
+  });
 </script>
 
 <div id="game_board" bind:this={cardEl}>
@@ -321,6 +334,7 @@
           class="cell"
           class:highlighted={cell.highlighted}
           class:moving={isAnim}
+          class:in-check={cell.sq === checkSq}
           style:left="{cell.x}px"
           style:top="{cell.y}px"
           style:transform={isAnim
@@ -373,6 +387,38 @@
     height: 57px;
     display: block;
   }
+  /* 被将军：将/帅外面套一圈脉冲红环，走神回来也能一眼看到 */
+  .cell.in-check::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    border: 3px solid #c41e3a;
+    pointer-events: none;
+    animation: check-ring 1.2s ease-out 2;
+  }
+
+  @keyframes check-ring {
+    0% {
+      opacity: 0.9;
+      transform: scale(0.82);
+    }
+    70% {
+      opacity: 0;
+      transform: scale(1.15);
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cell.in-check::after {
+      animation: none;
+      opacity: 0.8;
+    }
+  }
+
   /* 移动中的棋子抬起来：投影让「在动」这件事一眼看得出来 */
   .cell.moving {
     will-change: transform;

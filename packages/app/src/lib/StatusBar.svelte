@@ -4,7 +4,7 @@
    * 桌面端隐藏（由 app.css 控制），桌面信息密度交给棋盘和棋谱卡。
    */
   import type { GameStore } from '@jschess/game';
-  import { COPY, fmt } from '../copy';
+  import { COPY, fmt, checkText, humanSideOf } from '../copy';
 
   const { store }: { store: GameStore } = $props();
 
@@ -25,6 +25,11 @@
   </span>
   <span class="sep">·</span>
   <span class="plies">{fmt(COPY.status.ply, { plies: snap.plies })}</span>
+  {#if snap.inCheck}
+    <span class="check">
+      {checkText(snap.sideToMove === 'RED' ? 0 : 1, humanSideOf(snap.computer))}
+    </span>
+  {/if}
   {#if snap.phase === 'THINKING'}
     <span class="thinking">{COPY.status.thinking}</span>
   {/if}
@@ -76,5 +81,15 @@
   .thinking {
     margin-left: 4px;
     color: #c41e3a;
+  }
+
+  .check {
+    margin-left: 4px;
+    padding: 1px 8px;
+    font-size: 12px;
+    line-height: 18px;
+    color: #fff;
+    background: #c41e3a;
+    border-radius: 9px;
   }
 </style>

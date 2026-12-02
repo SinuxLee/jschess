@@ -7,6 +7,7 @@
    * 重新开始才开新局。这样误触不会丢掉正在下的一盘棋。
    */
   import type { GameStore, AIMode, Handicap, Level } from '@jschess/game';
+  import { COPY } from '../copy';
 
   const {
     store,
@@ -14,44 +15,60 @@
     onToggleSound,
     open = false,
     onClose = () => {},
+    soundOn = true,
+    onSettingsChange,
   }: {
     store: GameStore;
     onRestart: () => void;
     onToggleSound: (on: boolean) => void;
     open?: boolean;
     onClose?: () => void;
+    /** 音效初始值来自本地存储，默认开。 */
+    soundOn?: boolean;
+    /** 任何设置变化后回调，用于写入本地存储。 */
+    onSettingsChange?: () => void;
   } = $props();
 
   let moveMode = $state<AIMode>(store.state.mode);
   let handicap = $state<Handicap>(store.state.handicap);
   let level = $state<Level>(store.state.level);
   let animated = $state(store.state.animated);
-  let sound = $state(true);
+  let sound = $state(soundOn);
 
   // 窄屏用原生下拉代替 size 列表，省空间也不容易误触。
+  /** 悔棋当前是否可点：没有棋或 AI 正在思考时置灰。 */
+  let snap = $state(store.state);
+  const canUndo = $derived(snap.plies > 0 && snap.phase === 'IDLE');
+
   let winW = $state(typeof window === 'undefined' ? 1280 : window.innerWidth);
   const narrow = $derived(winW <= 900);
 
   $effect(() => {
     store.setMode(moveMode);
+    onSettingsChange?.();
   });
   $effect(() => {
     store.setHandicap(handicap);
+    onSettingsChange?.();
   });
   $effect(() => {
     store.setLevel(level);
+    onSettingsChange?.();
   });
   $effect(() => {
     store.setAnimated(animated);
+    onSettingsChange?.();
   });
   $effect(() => {
     onToggleSound(sound);
+    onSettingsChange?.();
   });
 
   // 设置被别处改动时同步 UI（例如悔棋后 store 回滚）。
   $effect(() => {
     const off = store.subscribe(() => {
       const s = store.state;
+      snap = s;
       if (moveMode !== s.mode) moveMode = s.mode;
       if (handicap !== s.handicap) handicap = s.handicap;
       if (level !== s.level) level = s.level;
@@ -109,7 +126,14 @@
 
   <div class="field field--wide field--actions">
     <input type="button" class="button" value="重新开始" onclick={restart} />
-    <input type="button" class="button" value="悔棋" onclick={retract} />
+    <input
+      type="button"
+      class="button"
+      value="悔棋"
+      onclick={retract}
+      disabled={!canUndo}
+      title={!canUndo && snap.phase !== 'IDLE' ? COPY.toast.undoBlocked : undefined}
+    />
   </div>
 
   <div class="field">

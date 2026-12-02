@@ -40,4 +40,22 @@ describe('ActionBar', () => {
     expect(onRestart).toHaveBeenCalledOnce();
     expect(onOpenSettings).toHaveBeenCalledOnce();
   });
+
+  it('AI 思考中悔棋置灰，避免点了没反应', async () => {
+    const { store } = makeStore({
+      mode: 1,
+      moves: [makeMove(makeCoord(3, 9), makeCoord(3, 8))],
+    });
+    render(ActionBar, { store, onRestart: () => {}, onOpenSettings: () => {} });
+
+    const pending = store.requestAiMove(50);
+    flushSync();
+    const retract = screen.getByRole('button', { name: '悔棋' }) as HTMLButtonElement;
+    expect(retract.disabled).toBe(true);
+    expect(retract.title).toBe('AI 正在思考，稍等');
+
+    await pending;
+    flushSync();
+    expect(retract.disabled).toBe(false);
+  });
 });

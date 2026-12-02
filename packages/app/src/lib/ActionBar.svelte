@@ -4,6 +4,7 @@
    * 拇指可达，不用滚动就能摸到；桌面端隐藏。
    */
   import type { GameStore } from '@jschess/game';
+  import { COPY } from '../copy';
 
   const {
     store,
@@ -26,7 +27,14 @@
 </script>
 
 <div id="mobile_bar">
-  <button type="button" onclick={() => store.retract()} disabled={snap.plies === 0}> 悔棋 </button>
+  <button
+    type="button"
+    onclick={() => store.retract()}
+    disabled={snap.plies === 0 || snap.phase !== 'IDLE'}
+    title={snap.phase !== 'IDLE' ? COPY.toast.undoBlocked : undefined}
+  >
+    悔棋
+  </button>
   <button type="button" class="primary" onclick={onRestart}>重新开始</button>
   <button type="button" onclick={onOpenSettings}>设置</button>
 </div>

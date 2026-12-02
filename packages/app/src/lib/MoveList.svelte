@@ -1,56 +1,46 @@
 <script lang="ts">
   /**
-   * MoveList — 着法记录。<select size="7"> 列出每一步半回合，
-   * 选中某项即通过 store.jumpToPly() 把局面回退到该步之后。
+   * MoveList — 着法记录。列表直接读 store 的中文记谱，选中某项即把局面回退到该步之后。
+   *
+   * 不再自己维护一份数组：悔棋、跳步、恢复存档都只改 store，列表跟着快照走，
+   * 避免两处状态不一致。
    */
   import type { GameStore } from '@jschess/game';
   import { COPY, fmt } from '../copy';
-  import type { GameEvent } from '@jschess/engine';
-  import { moveToIccs } from '@jschess/engine';
 
   const { store }: { store: GameStore } = $props();
 
-  /** 每项是一步棋的显示文本，moves[0] 是开局占位。 */
-  let moves = $state<string[]>([COPY.moves.empty]);
-  let selectedIndex = $state(0);
+  let snap = $state(store.state);
 
   // 窄屏默认收起成一行摘要，点开才展开列表。
   let winW = $state(typeof window === 'undefined' ? 1280 : window.innerWidth);
   const narrow = $derived(winW <= 900);
   let expanded = $state(false);
 
-  /** 显示成 "12. H2E2"：n 为落子后的步数。 */
-  function formatMoveText(mv: number, n: number): string {
-    return `${n}. ${moveToIccs(mv).toUpperCase()}`;
-  }
-
   $effect(() => {
-    const off = store.subscribe((e: GameEvent) => {
-      if (e.type === 'restart') {
-        moves = [COPY.moves.empty];
-        selectedIndex = 0;
-        return;
-      }
-      if (e.type === 'retract') {
-        // 截断到剩余步数（+1 是开局占位）。
-        moves = moves.slice(0, e.plies + 1);
-        selectedIndex = moves.length - 1;
-        return;
-      }
-      if (e.type === 'moveApplied') {
-        moves = [...moves, formatMoveText(e.mv, store.state.plies)];
-        selectedIndex = moves.length - 1;
-      }
+    const off = store.subscribe(() => {
+      snap = store.state;
     });
     return off;
   });
 
+  /** 首项是开局占位；红方带回合号，黑方缩进对齐。 */
+  const rows = $derived.by(() => {
+    const list: string[] = [COPY.moves.empty];
+    snap.notations.forEach((text, i) => {
+      const ply = i + 1;
+      list.push(ply % 2 === 1 ? `${(ply + 1) / 2}. ${text}` : `      ${text}`);
+    });
+    return list;
+  });
+
+  const selectedIndex = $derived(snap.plies);
+
   function onSelectChange(event: Event) {
     const target = event.target as HTMLSelectElement;
-    const idx = target.selectedIndex;
-    // Option index N corresponds to board state after N plies (0 = start).
-    if (idx !== store.state.plies) {
-      store.jumpToPly(idx);
+    // Option 下标 N 对应走了 N 步之后的局面（0 = 开局）
+    if (target.selectedIndex !== store.state.plies) {
+      store.jumpToPly(target.selectedIndex);
     }
   }
 </script>
@@ -66,7 +56,7 @@
   >
     <span class="summary-title">{COPY.moves.title}</span>
     <span class="summary-meta">
-      {fmt(COPY.moves.summary, { current: selectedIndex, total: moves.length - 1 })}
+      {fmt(COPY.moves.summary, { current: selectedIndex, total: rows.length - 1 })}
     </span>
     <span class="summary-toggle">{expanded ? COPY.moves.collapse : COPY.moves.expand}</span>
   </button>
@@ -75,10 +65,10 @@
   <select
     id="selMoveList"
     size={narrow ? undefined : 7}
-    bind:value={selectedIndex}
+    value={selectedIndex}
     onchange={onSelectChange}
   >
-    {#each moves as text, i (i)}
+    {#each rows as text, i (i)}
       <option value={i}>{text}</option>
     {/each}
   </select>

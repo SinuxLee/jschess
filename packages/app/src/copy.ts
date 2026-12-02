@@ -102,6 +102,7 @@ export const COPY = {
   /** 无障碍标签。 */
   a11y: {
     closeSettings: '关闭设置',
+    closeDialog: '关闭',
     openSettings: '打开对局设置',
     undo: '悔棋',
     restart: '重新开始',
@@ -171,12 +172,6 @@ export function resultCopy(outcome: GameOutcome, opts: ResultCopyOptions): Resul
     primaryText: COPY.result.primary,
     secondaryText: hasAI ? COPY.result.secondaryWithAI : COPY.result.secondaryTwoPlayer,
   };
-}
-
-/** 结算卡的短版：结算卡上线前用它做浮层提示。 */
-export function resultToast(outcome: GameOutcome, opts: ResultCopyOptions): string {
-  const { headline, reason } = resultCopy(outcome, opts);
-  return `${headline} · ${reason}`;
 }
 
 /** 人类执哪一方；纯双人 / 双机对弈返回 null。`computer` 取自 store.state。 */

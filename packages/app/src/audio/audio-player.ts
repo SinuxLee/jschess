@@ -61,6 +61,9 @@ export class AudioPlayer {
       case 'retract':
         this._play(WAV.MOVE);
         return;
+      case 'restored':
+        // 恢复存档不是新开一局，保持安静
+        return;
       case 'stateChanged':
         return;
     }

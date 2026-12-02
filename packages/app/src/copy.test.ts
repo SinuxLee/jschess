@@ -1,14 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  COPY,
-  fmt,
-  resultCopy,
-  resultToast,
-  illegalText,
-  checkText,
-  seatText,
-  humanSideOf,
-} from './copy';
+import { COPY, fmt, resultCopy, illegalText, checkText, seatText, humanSideOf } from './copy';
 
 describe('fmt', () => {
   it('填充一个变量', () => {
@@ -77,14 +68,6 @@ describe('resultCopy', () => {
     expect(
       resultCopy({ kind: 'repetition' }, { humanSide: null, plies: 0, hasAI: false }).primaryText,
     ).toBe('再来一局');
-  });
-});
-
-describe('resultToast', () => {
-  it('一句话给出结果与原因', () => {
-    expect(
-      resultToast({ kind: 'checkmate', winner: 0 }, { humanSide: 1, plies: 30, hasAI: true }),
-    ).toBe('你输了 · 被将死');
   });
 });
 

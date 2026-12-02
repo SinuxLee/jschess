@@ -51,7 +51,7 @@ describe('AudioPlayer', () => {
     store.emit({ type: 'check', side: 0, wav: WAV.CHECK });
     store.emit({ type: 'restart', fen: '', wav: WAV.NEWGAME });
     store.emit({ type: 'select', sq: 1, wav: WAV.CLICK });
-    store.emit({ type: 'retract', plies: 0 });
+    store.emit({ type: 'retract', plies: 0, undone: 1, reopened: false });
     store.emit({ type: 'illegalAttempt', reason: 'illegal move', wav: WAV.ILLEGAL });
 
     expect(FakeAudio.played).toEqual([

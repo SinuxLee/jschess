@@ -16,14 +16,19 @@ describe('MoveList', () => {
     expect(screen.getByText(/第 0 步 · 共 0 步/)).toBeTruthy();
   });
 
-  it('走子后追加 ICCS 记谱', async () => {
+  it('走子后追加中文记谱，红黑分行', async () => {
     const { store } = makeStore({ mode: 2 });
     render(MoveList, { store });
 
     await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(3, 8)));
     flushSync();
-    expect(options()).toEqual(['开局', '1. A3A4']);
+    expect(options()).toEqual(['开局', '1. 兵九进一']);
     expect(screen.getByText(/第 1 步 · 共 1 步/)).toBeTruthy();
+
+    await store.applyHumanMove(makeMove(makeCoord(4, 3), makeCoord(5, 5)));
+    flushSync();
+    // 黑方那一手缩进对齐，不再重复回合号
+    expect(options()[2]).toBe('      马2进3');
   });
 
   it('悔棋会截断记录', async () => {

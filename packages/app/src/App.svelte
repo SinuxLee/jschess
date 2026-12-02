@@ -1,12 +1,13 @@
 <script lang="ts">
   /**
    * App — 顶层编排：持有 GameStore / AIWorkerClient / AudioPlayer 的生命周期，
-   * 把 Controls ↔ Store ↔ Board/MoveList/Toast 串起来。
+   * 把 Controls ↔ Store ↔ Board/MoveList/Toast/ResultCard 串起来。
    *
-   * 两个关键行为：
+   * 关键行为：
    *   - 每次回到 IDLE 且轮到 AI（含双机对弈）就补一手 AI 着法，这样人类走子、
-   *     重开、悔棋都不需要在各处单独触发。
+   *     重开、悔棋、恢复存档都不需要在各处单独触发。
    *   - onRestart 走 store.restart()，不重载页面，Worker 和状态都复用。
+   *   - 设置与未完成的对局存 localStorage，刷新后能接着下（见 persist.ts）。
    */
   import { onMount } from 'svelte';
   import { GameStore, AIWorkerClient } from '@jschess/game';
@@ -18,37 +19,106 @@
   import Controls from './lib/Controls.svelte';
   import Toast from './lib/Toast.svelte';
   import StatusBar from './lib/StatusBar.svelte';
-  import { COPY } from './copy';
   import ActionBar from './lib/ActionBar.svelte';
+  import ResultCard from './lib/ResultCard.svelte';
+  import ResumeBanner from './lib/ResumeBanner.svelte';
+  import { COPY, seatText } from './copy';
+  import {
+    loadSettings,
+    saveSettings,
+    loadGame,
+    saveGame,
+    clearGame,
+    type SavedGame,
+  } from './persist';
 
   let store = $state<GameStore | null>(null);
   let audio = $state<AudioPlayer | null>(null);
   /** 窄屏设置抽屉是否打开（桌面端由 CSS 忽略该状态）。 */
   let settingsOpen = $state(false);
+  let soundOn = $state(true);
+  /** 读到的未完成对局；玩家处理前一直显示续局条。 */
+  let resume = $state<SavedGame | null>(null);
 
   /** 同一回合最多向 AI 要几次，防止返回非法着法时无休止重试。 */
   const AI_MAX_ATTEMPTS = 3;
 
+  /** 设置变更后的落盘入口，由 Controls 回调；onMount 前是空操作。 */
+  let persistSettings: () => void = () => {};
+
   onMount(() => {
+    const settings = loadSettings();
+    const savedGame = loadGame();
+
     const transport = new WorkerTransport();
     const ai = new AIWorkerClient(transport);
-    const s = new GameStore({ ai });
+    const s = new GameStore({
+      ai,
+      // exactOptionalPropertyTypes：有值才放进去，别塞 undefined
+      ...(settings
+        ? {
+            mode: settings.mode,
+            level: settings.level,
+            handicap: settings.handicap,
+            animated: settings.animated,
+          }
+        : {}),
+      ...(savedGame ? { initialFen: savedGame.startFen } : {}),
+    });
     store = s;
     audio = new AudioPlayer(s);
+    soundOn = settings?.sound ?? true;
+    audio.setEnabled(soundOn);
 
     // 回到 IDLE 且轮到 AI 就补一手。AI 返回非法着法时 store 会回滚到 IDLE
     // 并再次触发本回调，所以每回合有重试上限，否则就是死循环刷请求。
     let aiAttempts = 0;
-    const off = s.subscribe((e: GameEvent) => {
-      if (e.type === 'moveApplied') {
-        aiAttempts = 0;
-        return;
-      }
-      if (e.type !== 'stateChanged' || e.state !== 'idle') return;
+    const maybeAI = (): void => {
       if (!s.shouldAIMove() || aiAttempts >= AI_MAX_ATTEMPTS) return;
       aiAttempts++;
       void s.triggerAIResponse().catch(() => {});
+    };
+
+    const persist = (): void => {
+      const snap = s.state;
+      saveSettings({
+        mode: snap.mode,
+        handicap: snap.handicap,
+        level: snap.level,
+        animated: snap.animated,
+        sound: soundOn,
+      });
+      if (snap.outcome === null && snap.plies >= 2) {
+        saveGame({
+          startFen: snap.startFen,
+          history: [...snap.history],
+          mode: snap.mode,
+          handicap: snap.handicap,
+          level: snap.level,
+          updatedAt: Date.now(),
+        });
+      } else {
+        clearGame();
+      }
+    };
+    persistSettings = persist;
+
+    const off = s.subscribe((e: GameEvent) => {
+      if (e.type === 'moveApplied') {
+        aiAttempts = 0;
+        persist();
+        return;
+      }
+      if (e.type === 'restart' || e.type === 'retract' || e.type === 'restored') {
+        persist();
+        // 悔棋/恢复存档后若轮到 AI（双机对弈），接着让它走
+        if (e.type !== 'restart') maybeAI();
+        return;
+      }
+      if (e.type === 'stateChanged' && e.state === 'idle') maybeAI();
     });
+
+    if (savedGame) resume = savedGame;
 
     return () => {
       off();
@@ -66,8 +136,33 @@
   function onRestart(): void {
     store?.restart();
   }
+
   function onToggleSound(on: boolean): void {
+    soundOn = on;
     audio?.setEnabled(on);
+  }
+
+  function resumeSaved(): void {
+    const s = store;
+    const game = resume;
+    if (!s || !game) return;
+    s.setMode(game.mode);
+    s.setHandicap(game.handicap);
+    s.setLevel(game.level);
+    const applied = s.replay(game.history);
+    resume = null;
+    if (applied === 0) clearGame(); // 存档与当前版本不兼容，直接丢掉
+  }
+
+  function discardSaved(): void {
+    clearGame();
+    resume = null;
+    store?.restart();
+  }
+
+  /** 「忽略」只收起提示，存档留着；走一步新棋就会被覆盖。 */
+  function dismissResume(): void {
+    resume = null;
   }
 </script>
 
@@ -75,6 +170,16 @@
   <div id="game_title">{COPY.app.title}</div>
 
   {#if store}
+    {#if resume}
+      <ResumeBanner
+        plies={resume.history.length}
+        seats={seatText(resume.mode)}
+        onResume={resumeSaved}
+        onDiscard={discardSaved}
+        onDismiss={dismissResume}
+      />
+    {/if}
+
     <StatusBar {store} />
 
     <div id="game_zone">
@@ -84,6 +189,8 @@
         {store}
         {onRestart}
         {onToggleSound}
+        {soundOn}
+        onSettingsChange={() => persistSettings()}
         open={settingsOpen}
         onClose={() => (settingsOpen = false)}
       />
@@ -100,6 +207,7 @@
       onclick={() => (settingsOpen = false)}
     ></button>
 
+    <ResultCard {store} {onRestart} onOpenSettings={() => (settingsOpen = true)} />
     <Toast {store} />
   {:else}
     <div class="loading">{COPY.app.loading}</div>
