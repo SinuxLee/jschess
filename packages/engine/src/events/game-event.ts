@@ -24,7 +24,8 @@ export type WavId = (typeof WAV)[keyof typeof WAV];
  *
  * `restart`  重开（播放 NEWGAME）
  * `select`   点选己方棋子（播放 CLICK）
- * `retract`  悔棋/跳转，携带当前剩余步数，消费方据此重建着法列表
+ * `retract`  悔棋/跳转，携带当前剩余步数与本次退了几步，消费方据此重建着法列表
+ * `restored` 恢复存档后的局面（静音，不要当成新开一局）
  * `gameOver` 终局（将死/困毙/长将/重复和棋），一次对局只发一次
  */
 import type { GameOutcome } from '../rules/outcome';
@@ -48,5 +49,14 @@ export type GameEvent =
   | { readonly type: 'gameOver'; readonly outcome: GameOutcome; readonly wav: WavId }
   | { readonly type: 'illegalAttempt'; readonly reason: IllegalReason; readonly wav: WavId }
   | { readonly type: 'restart'; readonly fen: string; readonly wav: WavId }
+  | { readonly type: 'restored'; readonly fen: string; readonly plies: number }
   | { readonly type: 'select'; readonly sq: number; readonly wav: WavId }
-  | { readonly type: 'retract'; readonly plies: number };
+  | {
+      readonly type: 'retract';
+      /** 回退后剩余的步数。 */
+      readonly plies: number;
+      /** 本次回退了几步（连退 AI 应招时为 2）；跳转局面时为 0。 */
+      readonly undone: number;
+      /** 是否从终局状态退回（用于提示「可以接着下」）。 */
+      readonly reopened: boolean;
+    };

@@ -4,5 +4,6 @@
  */
 export * from './primitives';
 export * from './rules';
+export * from './notation';
 export * from './events';
 export * from './__fixtures__/puzzle-fens';
