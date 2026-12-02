@@ -1,5 +1,5 @@
 {
-    "files.encoding": "utf8",
-    "liveServer.settings.CustomBrowser": "chrome",
-    "liveServer.settings.port": 5001,
+  "files.encoding": "utf8",
+  "liveServer.settings.CustomBrowser": "chrome",
+  "liveServer.settings.port": 5001
 }

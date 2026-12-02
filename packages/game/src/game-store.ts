@@ -213,8 +213,9 @@ export class GameStore {
     return true;
   }
 
-  async requestAiMove(millis: number): Promise<void> {
-    if (this._phase !== GamePhase.IDLE) return;
+  /** 向 AI 要一手；返回是否真的落了子（非法着法 / 空着返回 false）。 */
+  async requestAiMove(millis: number): Promise<boolean> {
+    if (this._phase !== GamePhase.IDLE) return false;
     this._transition(GamePhase.THINKING);
     const fen = toFen(this._pos);
     let mv: number;
@@ -231,7 +232,7 @@ export class GameStore {
         reason: 'ai returned illegal move',
         wav: WAV.ILLEGAL,
       });
-      return;
+      return false;
     }
 
     this._transition(GamePhase.ANIMATING);
@@ -241,6 +242,7 @@ export class GameStore {
     this._history.push(mv);
     this._emitMoveEvents(mv, captured !== 0);
     this._transition(GamePhase.IDLE);
+    return true;
   }
 
   /**
@@ -248,10 +250,10 @@ export class GameStore {
    * fire requestAiMove with the level-derived millis budget. No-op otherwise.
    * Safe to call after every applyHumanMove / restart.
    */
-  async triggerAIResponse(): Promise<void> {
-    if (this._phase !== GamePhase.IDLE) return;
-    if (!this.shouldAIMove()) return;
-    await this.requestAiMove(this.aiMillis);
+  async triggerAIResponse(): Promise<boolean> {
+    if (this._phase !== GamePhase.IDLE) return false;
+    if (!this.shouldAIMove()) return false;
+    return this.requestAiMove(this.aiMillis);
   }
 
   /**

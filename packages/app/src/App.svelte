@@ -25,6 +25,9 @@
   /** 窄屏设置抽屉是否打开（桌面端由 CSS 忽略该状态）。 */
   let settingsOpen = $state(false);
 
+  /** 同一回合最多向 AI 要几次，防止返回非法着法时无休止重试。 */
+  const AI_MAX_ATTEMPTS = 3;
+
   onMount(() => {
     const transport = new WorkerTransport();
     const ai = new AIWorkerClient(transport);
@@ -32,14 +35,18 @@
     store = s;
     audio = new AudioPlayer(s);
 
-    // 回到 IDLE 且轮到 AI 就补一手；不等待结果，失败时 store 已自行回滚。
+    // 回到 IDLE 且轮到 AI 就补一手。AI 返回非法着法时 store 会回滚到 IDLE
+    // 并再次触发本回调，所以每回合有重试上限，否则就是死循环刷请求。
+    let aiAttempts = 0;
     const off = s.subscribe((e: GameEvent) => {
-      if (e.type === 'stateChanged' && e.state === 'idle') {
-        if (s.shouldAIMove()) {
-          // 失败时 store 已把状态回滚到 IDLE，这里只吞掉拒绝，避免未捕获异常。
-          void s.triggerAIResponse().catch(() => {});
-        }
+      if (e.type === 'moveApplied') {
+        aiAttempts = 0;
+        return;
       }
+      if (e.type !== 'stateChanged' || e.state !== 'idle') return;
+      if (!s.shouldAIMove() || aiAttempts >= AI_MAX_ATTEMPTS) return;
+      aiAttempts++;
+      void s.triggerAIResponse().catch(() => {});
     });
 
     return () => {
