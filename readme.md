@@ -24,12 +24,14 @@
 
 ```bash
 bun install
-bun run dev        # http://localhost:5173/jschess/
-bun run test
+bun run dev             # http://localhost:5173/jschess/
+bun run verify          # 全量门禁：格式 / lint / 类型 / 覆盖率(≥80%) / 构建
+bun run verify:fast     # 同上，跳过覆盖率与构建
+bun run test:watch      # 改测试时的监听模式
 bun run build
 ```
 
 ## 发布
 
-推 tag `vX.Y.Z`，GitHub Actions 会跑检查、测试、构建并发布到 GitHub Pages。
+推 tag `vX.Y.Z`，GitHub Actions 会跑与本地相同的 `bun run verify`，然后发布到 GitHub Pages。
 改代码前请先读 `AGENTS.md`。
