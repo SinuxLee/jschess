@@ -18,6 +18,7 @@
   import Controls from './lib/Controls.svelte';
   import Toast from './lib/Toast.svelte';
   import StatusBar from './lib/StatusBar.svelte';
+  import { COPY } from './copy';
   import ActionBar from './lib/ActionBar.svelte';
 
   let store = $state<GameStore | null>(null);
@@ -71,7 +72,7 @@
 </script>
 
 <div id="game_root">
-  <div id="game_title">中国象棋</div>
+  <div id="game_title">{COPY.app.title}</div>
 
   {#if store}
     <StatusBar {store} />
@@ -94,13 +95,13 @@
       type="button"
       class="sheet-backdrop"
       class:open={settingsOpen}
-      aria-label="关闭设置"
+      aria-label={COPY.a11y.closeSettings}
       tabindex={settingsOpen ? 0 : -1}
       onclick={() => (settingsOpen = false)}
     ></button>
 
     <Toast {store} />
   {:else}
-    <div class="loading">加载中…</div>
+    <div class="loading">{COPY.app.loading}</div>
   {/if}
 </div>

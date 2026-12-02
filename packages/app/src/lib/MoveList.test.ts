@@ -12,7 +12,7 @@ describe('MoveList', () => {
   it('开局只有一条占位记录', () => {
     const { store } = makeStore();
     render(MoveList, { store });
-    expect(options()).toEqual(['=== 开始 ===']);
+    expect(options()).toEqual(['开局']);
     expect(screen.getByText(/第 0 步 · 共 0 步/)).toBeTruthy();
   });
 
@@ -22,7 +22,7 @@ describe('MoveList', () => {
 
     await store.applyHumanMove(makeMove(makeCoord(3, 9), makeCoord(3, 8)));
     flushSync();
-    expect(options()).toEqual(['=== 开始 ===', '1. A3A4']);
+    expect(options()).toEqual(['开局', '1. A3A4']);
     expect(screen.getByText(/第 1 步 · 共 1 步/)).toBeTruthy();
   });
 
@@ -48,7 +48,7 @@ describe('MoveList', () => {
     flushSync();
     store.restart();
     flushSync();
-    expect(options()).toEqual(['=== 开始 ===']);
+    expect(options()).toEqual(['开局']);
   });
 
   it('选择某一手会跳回那一步', async () => {

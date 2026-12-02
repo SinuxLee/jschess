@@ -29,6 +29,12 @@ export type WavId = (typeof WAV)[keyof typeof WAV];
  */
 import type { GameOutcome } from '../rules/outcome';
 
+/**
+ * 非法着法的来源，消费方据此给不同文案（玩家走错 vs AI 出错）。
+ * 取值是稳定字符串，改动会连带影响 Toast 与测试。
+ */
+export type IllegalReason = 'illegal move' | 'self-check' | 'ai returned illegal move';
+
 export type GameEvent =
   | { readonly type: 'stateChanged'; readonly state: 'idle' | 'animating' | 'thinking' }
   | {
@@ -40,7 +46,7 @@ export type GameEvent =
   | { readonly type: 'capture'; readonly mv: number; readonly wav: WavId }
   | { readonly type: 'check'; readonly side: 0 | 1; readonly wav: WavId }
   | { readonly type: 'gameOver'; readonly outcome: GameOutcome; readonly wav: WavId }
-  | { readonly type: 'illegalAttempt'; readonly reason: string; readonly wav: WavId }
+  | { readonly type: 'illegalAttempt'; readonly reason: IllegalReason; readonly wav: WavId }
   | { readonly type: 'restart'; readonly fen: string; readonly wav: WavId }
   | { readonly type: 'select'; readonly sq: number; readonly wav: WavId }
   | { readonly type: 'retract'; readonly plies: number };

@@ -4,6 +4,7 @@
    * 桌面端隐藏（由 app.css 控制），桌面信息密度交给棋盘和棋谱卡。
    */
   import type { GameStore } from '@jschess/game';
+  import { COPY, fmt } from '../copy';
 
   const { store }: { store: GameStore } = $props();
 
@@ -20,12 +21,12 @@
 <div id="mobile_status">
   <span class="turn">
     <i class="dot" class:black={snap.sideToMove === 'BLACK'}></i>
-    {snap.sideToMove === 'RED' ? '红方走' : '黑方走'}
+    {snap.sideToMove === 'RED' ? COPY.status.turnRed : COPY.status.turnBlack}
   </span>
   <span class="sep">·</span>
-  <span class="plies">第 {snap.plies} 步</span>
+  <span class="plies">{fmt(COPY.status.ply, { plies: snap.plies })}</span>
   {#if snap.phase === 'THINKING'}
-    <span class="thinking">AI 思考中…</span>
+    <span class="thinking">{COPY.status.thinking}</span>
   {/if}
 </div>
 

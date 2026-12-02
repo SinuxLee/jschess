@@ -81,13 +81,14 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 
 同一次提交里把相关文档改掉，不要留"下次补"：
 
-| 改了什么                    | 同步哪里                                    |
-| --------------------------- | ------------------------------------------- |
-| 包职责、依赖方向、新增包    | `docs/ARCHITECTURE.md`                      |
-| 命令、工具链、Bun/Node 版本 | 本文件「命令」、`readme.md`                 |
-| 部署流程、CI、质量门禁      | 本文件「部署」「测试与覆盖率」、`readme.md` |
-| 用户可见功能                | `readme.md`                                 |
-| 重大取舍（为什么这么分层）  | `docs/ARCHITECTURE.md` 补一节               |
+| 改了什么                    | 同步哪里                                       |
+| --------------------------- | ---------------------------------------------- |
+| 包职责、依赖方向、新增包    | `docs/ARCHITECTURE.md`                         |
+| 命令、工具链、Bun/Node 版本 | 本文件「命令」、`readme.md`                    |
+| 部署流程、CI、质量门禁      | 本文件「部署」「测试与覆盖率」、`readme.md`    |
+| 用户可见功能                | `readme.md`                                    |
+| 玩家可见文案                | `packages/app/src/copy.ts` + `docs/UX-COPY.md` |
+| 重大取舍（为什么这么分层）  | `docs/ARCHITECTURE.md` 补一节                  |
 
 `readme.md` 面向使用者，本文件面向改代码的人，`docs/ARCHITECTURE.md` 面向架构约束。
 三者不互相复制内容。
@@ -113,6 +114,9 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
   不要用 JS 去设它的尺寸，否则会触发 ResizeObserver 的循环。
 - Svelte 5 的 `$state(store.state.x)` 只捕获初始值，要双向同步得配 `$effect` +
   `store.subscribe`，`Controls.svelte` 是现成范例。
+- 玩家可见文案统一在 `packages/app/src/copy.ts`，组件不写死中文；带变量的句子用
+  `fmt()`，有分支的用 helper（`resultCopy` / `illegalText` / `checkText` …）。
+  文案与 `docs/UX-COPY.md` 同一次提交一起改，别只改一边。
 - `engine`、`ai` 是纯逻辑，不许碰 `window`/`document`/`localStorage`，边界脚本会拦。
 - 开局库只按 32 位 zobristKey 建索引，改 key 计算会连带打空整本库。
 - 终局判定集中在 `engine/rules/outcome.ts`（将死 / 困毙 / 长将 / 重复和棋）。

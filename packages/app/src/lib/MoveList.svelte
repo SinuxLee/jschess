@@ -4,13 +4,14 @@
    * 选中某项即通过 store.jumpToPly() 把局面回退到该步之后。
    */
   import type { GameStore } from '@jschess/game';
+  import { COPY, fmt } from '../copy';
   import type { GameEvent } from '@jschess/engine';
   import { moveToIccs } from '@jschess/engine';
 
   const { store }: { store: GameStore } = $props();
 
   /** 每项是一步棋的显示文本，moves[0] 是开局占位。 */
-  let moves = $state<string[]>(['=== 开始 ===']);
+  let moves = $state<string[]>([COPY.moves.empty]);
   let selectedIndex = $state(0);
 
   // 窄屏默认收起成一行摘要，点开才展开列表。
@@ -26,7 +27,7 @@
   $effect(() => {
     const off = store.subscribe((e: GameEvent) => {
       if (e.type === 'restart') {
-        moves = ['=== 开始 ==='];
+        moves = [COPY.moves.empty];
         selectedIndex = 0;
         return;
       }
@@ -63,9 +64,11 @@
     aria-expanded={expanded}
     onclick={() => (expanded = !expanded)}
   >
-    <span class="summary-title">棋谱</span>
-    <span class="summary-meta">第 {selectedIndex} 步 · 共 {moves.length - 1} 步</span>
-    <span class="summary-toggle">{expanded ? '收起' : '展开'}</span>
+    <span class="summary-title">{COPY.moves.title}</span>
+    <span class="summary-meta">
+      {fmt(COPY.moves.summary, { current: selectedIndex, total: moves.length - 1 })}
+    </span>
+    <span class="summary-toggle">{expanded ? COPY.moves.collapse : COPY.moves.expand}</span>
   </button>
 
   <div class="label label--desktop">步骤</div>
