@@ -122,6 +122,13 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - 终局判定集中在 `engine/rules/outcome.ts`（将死 / 困毙 / 长将 / 重复和棋）。
   `GameStore.isOver` 为 true 后 `shouldAIMove()` 与 `applyHumanMove` 都拒绝，
   悔棋/跳步清除。新增终局类型要同时改 `adjudicate` 与 `Toast.svelte` 的文案。
+- 记谱必须用「走这步之前」的局面算（`chineseMove(pos, mv)`），前/后取决于同线
+  还有没有同名子；算完存进 `state.notations`，UI 不要再自己拼字符串。
+- 存档两个 key：`jschess:settings` / `jschess:game`（见 `app/persist.ts`）。
+  恢复用 `store.replay()`，它发的是 `restored` 而不是 `restart`——别让恢复触发
+  「新开一局」音效或清空局面。
+- 结算卡层级 10000，必须高于浮层提示（9999）：终局那一手若是将军，
+  「将军！」会正好压在卡片中央。
 - 走子动画：棋子**先渲染在终点**，再用 `transform: translate3d` 从起点推入，
   时长与缓动在 `lib/move-animation.ts`（220–360ms，按格数递增）。
   别改回 `setTimeout` 固定步数循环，也别用 `left/top` 做位移——每帧重排，
