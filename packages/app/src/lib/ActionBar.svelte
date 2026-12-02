@@ -26,9 +26,7 @@
 </script>
 
 <div id="mobile_bar">
-  <button type="button" onclick={() => store.retract()} disabled={snap.plies === 0}>
-    悔棋
-  </button>
+  <button type="button" onclick={() => store.retract()} disabled={snap.plies === 0}> 悔棋 </button>
   <button type="button" class="primary" onclick={onRestart}>重新开始</button>
   <button type="button" onclick={onOpenSettings}>设置</button>
 </div>

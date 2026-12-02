@@ -15,15 +15,24 @@
   "scripts": {
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
+    "test:watch": "vitest --config vitest.coverage.config.ts --watch",
+    "test:coverage": "vitest run --coverage --config vitest.coverage.config.ts",
     "lint": "eslint \"packages/*/src/**/*.{ts,svelte}\" \"tools/*/src/**/*.ts\"",
+    "lint:fix": "bun run lint --fix",
     "format": "prettier --write \"**/*.{ts,svelte,json,md}\"",
+    "format:check": "prettier --check \"packages/**/*.{ts,svelte,json}\" \"tools/**/*.{ts,json}\" \"*.{json,md}\" \"docs/**/*.md\"",
     "build": "bun run --filter @jschess/app build",
     "dev": "bun run --filter @jschess/app dev",
-    "check:boundaries": "bash scripts/check-boundaries.sh"
+    "check:boundaries": "bash scripts/check-boundaries.sh",
+    "verify": "bash scripts/verify.sh",
+    "verify:fast": "bash scripts/verify.sh --fast"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testing-library/svelte": "5.2.8",
+    "@testing-library/user-event": "^14.6.13",
     "@types/node": "^22.9.0",
+    "@vitest/coverage-v8": "3.2.7",
     "eslint": "^9.15.0",
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-svelte": "^2.46.0",
@@ -34,6 +43,6 @@
     "svelte-eslint-parser": "^0.43.0",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.14.0",
-    "vitest": "^2.1.5"
+    "vitest": "3.2.7"
   }
 }
