@@ -40,7 +40,7 @@ describe('Controls', () => {
       target: { value: '2' },
     });
     flushSync();
-    expect(store.aiMillis).toBe(1000);
+    expect(store.aiMillis).toBe(1600);
   });
 
   it('重新开始会回调并关闭抽屉', async () => {

@@ -9,6 +9,11 @@ export interface AIRequest {
   readonly id: number;
   readonly fen: string;
   readonly millis: number;
+  /**
+   * 已经走了多少手。开局库只在前若干手启用；worker 只有 FEN，
+   * 数不出步数（FEN 的计数器是写死的），所以由 game 层带过来。
+   */
+  readonly plies: number;
 }
 
 export type AIResponse =

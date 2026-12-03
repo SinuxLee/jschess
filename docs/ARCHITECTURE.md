@@ -63,6 +63,32 @@ app ─► game ─► ai ─► engine
 - 数字：红方汉字、黑方阿拉伯数字；车炮兵将帅的进/退写步数，马相仕写目标纵线。
 - 记谱由 `GameStore` 在落子时算好并存在 `state.notations` 里，UI 只负责显示。
 
+## 开局库（`ai/book`）
+
+| 项       | 约定                                                                                 |
+| -------- | ------------------------------------------------------------------------------------ |
+| 来源     | legacy `BOOK_DAT`（ElephantEye 开局库导出），12081 条 / 10841 个局面                 |
+| 键       | `Position.zobristLock >>> 1`；**不是** zobristKey                                    |
+| 镜像     | 查不到时把局面左右镜像再查一次，命中着法用 `mirrorMove` 翻回（覆盖近一倍）           |
+| 校验     | 命中项必须出现在 `generateMoves(pos)` 里才可用（旧数据/键碰撞会混进来）              |
+| 使用范围 | 只在前 16 手；步数由 `AIRequest.plies` 从 game 层带进 worker                         |
+| 加载     | 动态 `import('../book.json')`，Vite 拆成独立 chunk（约 88KB gzip），首次命中前不下载 |
+
+命中耗时：加载后 0.1ms 量级；首次含 244KB JSON 解析约 30ms，只发生一次。
+
+## 开局库（`ai/book`）
+
+| 项       | 约定                                                                                 |
+| -------- | ------------------------------------------------------------------------------------ |
+| 来源     | legacy `BOOK_DAT`（ElephantEye 开局库导出），12081 条 / 10841 个局面                 |
+| 键       | `Position.zobristLock >>> 1`；**不是** zobristKey                                    |
+| 镜像     | 查不到时把局面左右镜像再查一次，命中着法用 `mirrorMove` 翻回（覆盖近一倍）           |
+| 校验     | 命中项必须出现在 `generateMoves(pos)` 里才可用（旧数据/键碰撞会混进来）              |
+| 使用范围 | 只在前 16 手；步数由 `AIRequest.plies` 从 game 层带进 worker                         |
+| 加载     | 动态 `import('../book.json')`，Vite 拆成独立 chunk（约 88KB gzip），首次命中前不下载 |
+
+命中耗时：加载后 0.1ms 量级；首次含 244KB JSON 解析约 30ms，只发生一次。
+
 ## 本地存档（`app/persist.ts`）
 
 | key                | 内容                                | 失效条件                           |

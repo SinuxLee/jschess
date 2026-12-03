@@ -33,8 +33,8 @@ describe('WorkerTransport', () => {
     const handler = vi.fn();
     const unsub = t.onMessage(handler);
 
-    t.send({ id: 1, fen: 'F', millis: 10 });
-    expect(worker.posted).toEqual([{ id: 1, fen: 'F', millis: 10 }]);
+    t.send({ id: 1, fen: 'F', millis: 10, plies: 0 });
+    expect(worker.posted).toEqual([{ id: 1, fen: 'F', millis: 10, plies: 0 }]);
 
     worker.dispatch({ id: 1, mv: 42 });
     expect(handler).toHaveBeenCalledWith({ id: 1, mv: 42 });

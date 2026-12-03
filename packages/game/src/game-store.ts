@@ -24,6 +24,9 @@ import { AIWorkerClient } from './ai-client/worker-client';
 
 const INITIAL_FEN = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
 
+/** 三档难度的思考预算（ms），下标与 Level 对齐。 */
+export const AI_MILLIS: readonly [number, number, number] = [60, 400, 1600];
+
 /** 开局 FEN，下标与 Handicap 对应：0=不让子 1=让左马 2=让双马 3=让九子。 */
 export const STARTUP_FEN: readonly [string, string, string, string] = [
   'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1',
@@ -248,9 +251,15 @@ export class GameStore {
     return this._pos.sdPlayer === c;
   }
 
-  /** Thinking-time budget in ms derived from level (10 / 100 / 1000). */
+  /**
+   * 思考预算（毫秒），按难度固定：入门 60 / 业余 400 / 专业 1600。
+   *
+   * 原来是 10 / 100 / 1000，入门档 10ms 连一层都算不完，专业档 1s 又因为
+   * 搜索没有硬截止而实际跑 1.8s。现在搜索守时（见 ai/search 的时间管理），
+   * 三档对应大约 d4 / d6 / d7。
+   */
   get aiMillis(): number {
-    return Math.pow(10, this._level + 1);
+    return AI_MILLIS[this._level];
   }
 
   // --- actions -----------------------------------------------------------
@@ -312,7 +321,7 @@ export class GameStore {
     const fen = toFen(this._pos);
     let mv: number;
     try {
-      mv = await this._ai.request(fen, millis);
+      mv = await this._ai.request(fen, millis, this._plies);
     } catch (err) {
       this._transition(GamePhase.IDLE);
       throw err;

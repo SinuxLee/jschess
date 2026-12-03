@@ -51,10 +51,11 @@ describe('Search 不变量', () => {
     const pos = new Position();
     fromFen(pos, SAMPLE_FENS[0]!, isChecked);
     const s = new Search(pos);
-    s.searchMain(6, 5000);
+    // 预算要明显小于用例超时，否则机器忙的时候会先超时再断言失败
+    s.searchMain(6, 1200);
     expect(s.stats.depth).toBeGreaterThanOrEqual(1);
     expect(s.stats.depth).toBeLessThanOrEqual(6);
     expect(s.stats.nodes).toBeGreaterThan(0);
     expect(s.stats.elapsedMs).toBeGreaterThan(0);
-  });
+  }, 20_000);
 });

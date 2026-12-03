@@ -288,9 +288,9 @@ describe('GameStore', () => {
     expect(store.state.computer).toBe(2);
 
     store.setLevel(0);
-    expect(store.aiMillis).toBe(10);
+    expect(store.aiMillis).toBe(60);
     store.setLevel(2);
-    expect(store.aiMillis).toBe(1000);
+    expect(store.aiMillis).toBe(1600);
   });
 
   it('让子会更换开局局面，悔棋不改变已生效的设置', async () => {

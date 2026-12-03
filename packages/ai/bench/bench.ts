@@ -38,6 +38,13 @@ function run(fen: string, budget: number) {
   return { ...search.stats, mv: search.bestMove };
 }
 
+// 预热：第一发搜索要等 JIT，不然 50ms 档会被误记成「只算到 1 层」
+{
+  const pos = new Position();
+  fromFen(pos, INITIAL, isChecked);
+  new Search(pos).searchMain(4, 200);
+}
+
 const rows: Array<Record<string, unknown>> = [];
 for (const c of CASES) {
   for (const budget of BUDGETS) {

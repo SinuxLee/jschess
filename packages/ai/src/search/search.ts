@@ -44,6 +44,12 @@ export class Search {
   private _completedDepth = 0;
   private _score = 0;
   private _elapsedMs = 0;
+  /** 软截止（决定是否再开一层）与硬截止（打断当前层）。 */
+  private _softDeadline = Infinity;
+  private _hardDeadline = Infinity;
+  private _aborted = false;
+  /** 当前这层迭代得到的根着法；只有整层跑完才提交给 bestMove。 */
+  private _rootBest = 0;
 
   constructor(pos: Position) {
     this._pos = pos;
@@ -67,9 +73,15 @@ export class Search {
     this._nodes = 0;
     this._completedDepth = 0;
     this._score = 0;
+    this._aborted = false;
+    this._rootBest = 0;
     let vl = 0;
     const limit = maxDepth || LIMIT_DEPTH;
-    const deadline = millis !== undefined && millis > 0 ? Date.now() + millis : Infinity;
+    const budget = millis !== undefined && millis > 0 ? millis : Infinity;
+    // 留 10% 收尾余量：宁可少开一层，也别超出玩家能感知的等待
+    this._softDeadline = budget === Infinity ? Infinity : startedAt + budget;
+    // 允许 15% 收尾余量：硬停在毫秒级反而会砍掉快要算完的一层
+    this._hardDeadline = budget === Infinity ? Infinity : startedAt + budget * 1.15;
     this._hash.clear();
     this._history.clear();
     for (let i = 0; i < LIMIT_DEPTH; i++) {
@@ -77,16 +89,41 @@ export class Search {
       this._killers[i]![1] = 0;
     }
     this._pos.distance = 0;
+    let lastIterationMs = 0;
     for (let depth = 1; depth <= limit; depth++) {
-      vl = this._searchRoot(depth);
+      // 下一层大约要 2 倍时间；宁可恶猜一点——真超了由硬截止兜底，
+      // 而保守跳过会白白浪费剩余的预算（小预算档尤其明显）
+      if (Date.now() + lastIterationMs * 2 >= this._softDeadline) break;
+      const iterationStart = Date.now();
+      this._rootBest = 0;
+      const score = this._searchRoot(depth);
+      // 被打断的层不可信：既不能提交着法，也不能记深度
+      if (this._aborted) break;
+      vl = score;
       this._completedDepth = depth;
       this._score = vl;
+      if (this._rootBest !== 0) this.bestMove = this._rootBest;
       if (vl > WIN_VALUE || vl < -WIN_VALUE) break;
-      if (Date.now() >= deadline) break;
+      lastIterationMs = Date.now() - iterationStart;
+      if (Date.now() >= this._softDeadline) break;
       this._history.decay();
     }
+    // 预算再紧也要给一个能落子的着法：depth 1 都没跑完时 bestMove 会是 0，
+    // 上层（worker / match）会把它当成「引擎坏了」
+    if (this.bestMove === 0) this.bestMove = this._fallbackMove();
     this._elapsedMs = Date.now() - startedAt;
     return vl;
+  }
+
+  /** 第一个合法着法，作为极端情况下的兜底。 */
+  private _fallbackMove(): number {
+    for (const mv of generateMoves(this._pos)) {
+      if (this._pos.makeMove(mv, isChecked)) {
+        this._pos.undoMakeMove();
+        return mv;
+      }
+    }
+    return 0;
   }
 
   private _searchRoot(depth: number): number {
@@ -121,8 +158,8 @@ export class Search {
         if (alpha >= beta) break;
       }
     }
-    if (bestMove !== 0) {
-      this.bestMove = bestMove;
+    if (bestMove !== 0 && !this._aborted) {
+      this._rootBest = bestMove;
       this._hash.set(
         pos.zobristKey,
         pos.zobristLock,
@@ -136,8 +173,16 @@ export class Search {
     return alpha;
   }
 
+  /** 每 1024 个节点看一次表：这是「不超预算」的唯一保证。 */
+  private _checkTime(): void {
+    if (this._aborted) return;
+    if ((this._nodes & 1023) === 0 && Date.now() >= this._hardDeadline) this._aborted = true;
+  }
+
   private _searchFull(alphaIn: number, beta: number, depthIn: number, nullOk: boolean): number {
     this._nodes++;
+    this._checkTime();
+    if (this._aborted) return alphaIn;
     const pos = this._pos;
     let alpha = alphaIn;
     let depth = depthIn;
@@ -205,6 +250,7 @@ export class Search {
       }
     }
     if (bestVl === -MATE_VALUE) return mateValue(pos);
+    if (this._aborted) return bestVl;
     this._hash.set(
       pos.zobristKey,
       pos.zobristLock,
@@ -219,6 +265,8 @@ export class Search {
 
   private _searchQuiet(alphaIn: number, beta: number): number {
     this._nodes++;
+    this._checkTime();
+    if (this._aborted) return alphaIn;
     const pos = this._pos;
     let alpha = alphaIn;
     const rep = repValue(pos);

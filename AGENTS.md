@@ -145,7 +145,15 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
   `fmt()`，有分支的用 helper（`resultCopy` / `illegalText` / `checkText` …）。
   文案与 `docs/UX-COPY.md` 同一次提交一起改，别只改一边。
 - `engine`、`ai` 是纯逻辑，不许碰 `window`/`document`/`localStorage`，边界脚本会拦。
-- 开局库只按 32 位 zobristKey 建索引，改 key 计算会连带打空整本库。
+- 开局库的键是 **`zobristLock >>> 1`**（校验锁的无符号 31 位），不是 zobristKey。
+  早期 JS 的 `position.bookMove()` 就是这么查的，迁移时写错字段导致 12081 条一条都
+  命不中；`ai/src/book/probe.test.ts` 里留了回归。改 zobrist 生成会连带打空整本库。
+- `packages/ai/src/index.ts` 必须写 `export * from './book/index'`：目录旁边就是
+  `book.json`，写成 `'./book'` 会被解析器优先当成那个 JSON，开局库导出整包消失
+  （Vite/Rollup 都这样，表现为 build 报 "probeBook is not exported"）。
+- 开局库只在前 16 手启用（worker 里的 `BOOK_MAX_PLIES`），步数由 `AIRequest.plies`
+  带过来——worker 只有 FEN，而 `toFen` 的计数器是写死的，数不出步数。
+  没有这个上限，双方照库走可能绕进重复局面（worker 拿不到历史，做不了 repStatus）。
 - 终局判定集中在 `engine/rules/outcome.ts`（将死 / 困毙 / 长将 / 重复和棋）。
   `GameStore.isOver` 为 true 后 `shouldAIMove()` 与 `applyHumanMove` 都拒绝，
   悔棋/跳步清除。新增终局类型要同时改 `adjudicate` 与 `Toast.svelte` 的文案。

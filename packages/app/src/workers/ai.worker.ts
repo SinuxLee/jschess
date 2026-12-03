@@ -7,17 +7,33 @@
  */
 /// <reference lib="webworker" />
 import { Position, fromFen, isChecked } from '@jschess/engine';
-import { Search } from '@jschess/ai';
+import { Search, probeBook } from '@jschess/ai';
 import type { AIRequest, AIResponse } from '@jschess/game';
 
 const _pos = new Position();
 const _search = new Search(_pos);
 
-self.addEventListener('message', (event: MessageEvent<AIRequest>) => {
+/**
+ * 开局库只在前 16 手（8 个回合）内使用。
+ *
+ * worker 手里只有 FEN，数不出走了几步（FEN 的计数器是写死的），所以步数由
+ * game 层随请求带过来。限制上限是为了防止两边照着库走进循环——worker 拿不到
+ * 历史，无法像旧版那样做 repStatus(3) 检查。
+ */
+const BOOK_MAX_PLIES = 16;
+
+self.addEventListener('message', async (event: MessageEvent<AIRequest>) => {
   const req = event.data;
   let resp: AIResponse;
   try {
     fromFen(_pos, req.fen, isChecked);
+    if (req.plies < BOOK_MAX_PLIES) {
+      const bookMv = await probeBook(_pos);
+      if (bookMv !== 0) {
+        (self as unknown as Worker).postMessage({ id: req.id, mv: bookMv } satisfies AIResponse);
+        return;
+      }
+    }
     _search.searchMain(64, req.millis);
     if (_search.bestMove === 0) {
       resp = { id: req.id, error: 'no best move' };

@@ -2,9 +2,9 @@
  * Lazy loader for the opening book. The JSON is imported dynamically so that
  * a consumer who never asks for book moves never pays the parse cost.
  *
- * The book is keyed by the low 32 bits of the position's Zobrist key
- * (Position.zobristKey). Matches must also be verified against zobristLock
- * by the caller — probe.ts does this.
+ * 库键是 `Position.zobristLock >>> 1`（校验锁的无符号 31 位），不是 zobristKey；
+ * 来源是 legacy 的 `BOOK_DAT`（ElephantEye 开局库导出）。命中项还要按当前
+ * 走法生成器验合法性，probe.ts 负责。
  */
 
 export interface BookEntry {
@@ -17,7 +17,10 @@ let _cache: Promise<ReadonlyMap<number, readonly BookEntry[]>> | null = null;
 export function loadBook(): Promise<ReadonlyMap<number, readonly BookEntry[]>> {
   if (_cache !== null) return _cache;
   _cache = (async () => {
-    const mod = (await import('../book.json', { with: { type: 'json' } })) as unknown as {
+    // 不加 import attributes：rollup 在这个版本里会把带 `with` 的动态导入
+    // 当成无法解析，导致 probeBook 整个模块被丢掉（线上 build 直接报
+    // "probeBook is not exported"）。Vite 与 bun 都能直接处理 JSON。
+    const mod = (await import('../book.json')) as unknown as {
       default: { entries: Array<[number, number, number]> };
     };
     const rows = mod.default.entries;
