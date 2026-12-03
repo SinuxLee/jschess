@@ -35,6 +35,10 @@ bun run format              # prettier 写入
 bun run format:check        # prettier 只检查
 bun run check:boundaries    # 包边界检查
 bun run build               # 产出 packages/app/dist
+
+# 棋力相关的两条（不进 CI，本地按需跑）
+bun run --cwd packages/ai bench   # 固定局面 × 固定预算，输出深度/节点/NPS
+bun run --cwd tools/match match --games 100 --millis 300   # 新版 vs 冻结基线，给出得分率与 Elo
 ```
 
 提交前跑 `bun run verify:fast`，推 tag 前跑 `bun run verify`。
@@ -71,6 +75,16 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - vitest 5 的 v8 覆盖率不再重复统计 svelte 编译产物，语句总数比 3.x 少约三分之一，
   别拿新旧百分比直接对比。
 - 新增业务代码必须带测试；覆盖率掉了先补测试，不要下调阈值。
+- 棋力改动要能量化：先 `bun run --cwd packages/ai bench` 看深度/节点数，再
+  `bun run --cwd tools/match match --games 100` 看得分率。**只报「跑得更快」不算数**，
+  要报「同预算下深度 +N」或「对基线得分率 ≥55%」。
+- `tools/match/src/baseline/` 是 v0.7.1 搜索的**冻结快照**，只用来做对比基准。
+  任何棋力改动都不要去改它，否则以后所有对比都失去意义。
+- 棋力改动要能量化：先 `bun run --cwd packages/ai bench` 看深度/节点数，再
+  `bun run --cwd tools/match match --games 100` 看得分率。**只报「跑得更快」不算数**，
+  要报「同预算下深度 +N」或「对基线得分率 ≥55%」。
+- `tools/match/src/baseline/` 是 v0.7.1 搜索的**冻结快照**，只用来做对比基准。
+  任何棋力改动都不要去改它，否则以后所有对比都失去意义。
 - 交互回归（多视口、真实点击、截图）用 Playwright 手动跑，不在 CI 里，因为它依赖浏览器环境。
 
 ## 部署

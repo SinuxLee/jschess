@@ -1,0 +1,19 @@
+{
+  "name": "@jschess/tool-match",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "match": "bun run src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jschess/ai": "workspace:*",
+    "@jschess/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vitest": "^5.1.2"
+  }
+}

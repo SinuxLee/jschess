@@ -23,12 +23,27 @@ import { MoveSort, HistoryTable } from './movesort';
 
 const LIMIT_DEPTH = 64;
 
+/** 一次搜索的可观测结果，bench / 对比工具据此判断「到底算到了几层」。 */
+export interface SearchStats {
+  /** 访问的节点数（_searchFull + _searchQuiet 各算一个）。 */
+  readonly nodes: number;
+  /** 完整跑完的迭代深度；0 表示一层都没跑完。 */
+  readonly depth: number;
+  /** 根节点的分值（走棋方视角）。 */
+  readonly score: number;
+  readonly elapsedMs: number;
+}
+
 export class Search {
   private readonly _pos: Position;
   private readonly _hash = new HashTable();
   private readonly _history = new HistoryTable();
   private readonly _killers: Array<[number, number]>;
   bestMove = 0;
+  private _nodes = 0;
+  private _completedDepth = 0;
+  private _score = 0;
+  private _elapsedMs = 0;
 
   constructor(pos: Position) {
     this._pos = pos;
@@ -36,8 +51,22 @@ export class Search {
     for (let i = 0; i < LIMIT_DEPTH; i++) this._killers.push([0, 0]);
   }
 
+  /** 上一次 searchMain 的统计，供 bench / 难度标定使用。 */
+  get stats(): SearchStats {
+    return {
+      nodes: this._nodes,
+      depth: this._completedDepth,
+      score: this._score,
+      elapsedMs: this._elapsedMs,
+    };
+  }
+
   searchMain(maxDepth: number, millis?: number): number {
+    const startedAt = Date.now();
     this.bestMove = 0;
+    this._nodes = 0;
+    this._completedDepth = 0;
+    this._score = 0;
     let vl = 0;
     const limit = maxDepth || LIMIT_DEPTH;
     const deadline = millis !== undefined && millis > 0 ? Date.now() + millis : Infinity;
@@ -50,10 +79,13 @@ export class Search {
     this._pos.distance = 0;
     for (let depth = 1; depth <= limit; depth++) {
       vl = this._searchRoot(depth);
+      this._completedDepth = depth;
+      this._score = vl;
       if (vl > WIN_VALUE || vl < -WIN_VALUE) break;
       if (Date.now() >= deadline) break;
       this._history.decay();
     }
+    this._elapsedMs = Date.now() - startedAt;
     return vl;
   }
 
@@ -105,6 +137,7 @@ export class Search {
   }
 
   private _searchFull(alphaIn: number, beta: number, depthIn: number, nullOk: boolean): number {
+    this._nodes++;
     const pos = this._pos;
     let alpha = alphaIn;
     let depth = depthIn;
@@ -185,6 +218,7 @@ export class Search {
   }
 
   private _searchQuiet(alphaIn: number, beta: number): number {
+    this._nodes++;
     const pos = this._pos;
     let alpha = alphaIn;
     const rep = repValue(pos);
