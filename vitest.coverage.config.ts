@@ -21,7 +21,6 @@ export default defineConfig({
       include: ['packages/*/src/**/*.{ts,svelte}'],
       exclude: [
         '**/*.test.ts',
-        '**/__fixtures__/**',
         '**/test-utils/**',
         '**/index.ts',
         'packages/app/src/main.ts',

@@ -1,8 +1,16 @@
 /**
- * 中残局战术 FEN 集，用于需要复杂局面的回归测试（暴力数合法着法等）。
- * 这些不是一步杀排局，别拿来做杀法断言。
+ * 搜索冒烟用的中残局样本。
+ *
+ * 20 段真实对局切入的复杂局面（车马炮俱全、子力交错），用途只有一个：
+ * 验证 alpha-beta 在任意局面下都能在给定时间内给出**一个合法着法**，
+ * 而不是崩在某个边界情况上。
+ *
+ * 刻意不用「一步杀」排局：排局有唯一解，适合断言「必须找到这一手」，
+ * 拿来测「有没有输出」只会把通过标准抬得莫名其妙。
+ *
+ * 只有测试会读它（`search.test.ts`），不进运行时，也不要从包入口导出。
  */
-export const PUZZLE_FENS: readonly string[] = Object.freeze([
+export const SAMPLE_FENS: readonly string[] = Object.freeze([
   '9/2Cca4/3k1C3/4P1p2/4N1b2/4R1r2/4c1n2/3p1n3/2rNK4/9 w',
   '4C4/4a4/b2ank2b/9/9/1RNR1crC1/3r1p3/3cKA3/4A4/4n4 w',
   '9/4a4/3k1a3/2R3r2/1N5n1/C7c/1N5n1/2R3r2/3p1p3/4K4 w',

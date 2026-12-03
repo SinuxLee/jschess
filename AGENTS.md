@@ -61,8 +61,11 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - 组件测试不需要真实样式，`packages/app/vitest.config.ts` 关掉了 preprocess，
   并内联了 `@testing-library/svelte`；这两项动了会因为 rune / vite 环境直接报错。
 - 覆盖率阈值卡在 80%（statements / branches / functions / lines），配置在
-  `vitest.coverage.config.ts`。不统计：`*.test.ts`、`__fixtures__`、`test-utils`、
-  `index.ts`（纯 re-export）、`main.ts`（启动引导）。
+  `vitest.coverage.config.ts`。不统计：`*.test.ts`、`test-utils/`、`index.ts`
+  （纯 re-export）、`main.ts`（启动引导）。
+- 测试用的固定数据放各包的 `src/test-utils/`（如 `ai/src/test-utils/positions.ts`
+  的中残局样本），**不要**再建 `__fixtures__` 目录、也不要从包入口导出——
+  以前那份放在 engine 并被 `export *` 带进运行时包里，纯属多带一份数据。
 - 根配置用 `test.projects` 聚合四个包，**没有** `vitest.workspace.ts`
   （vitest 5 不再读它）。新增包要同时加进 `projects`，否则根 `test:coverage` 跑不到它。
 - vitest 5 的 v8 覆盖率不再重复统计 svelte 编译产物，语句总数比 3.x 少约三分之一，
