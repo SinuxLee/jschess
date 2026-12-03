@@ -44,6 +44,16 @@ app ─► game ─► ai ─► engine
 
 终局后 `GameStore.isOver` 为 true：不再向 AI 索要着法、不接受落子；悔棋/跳步会清掉该状态。
 
+## 复盘（`GameStore.enterReview/reviewTo`）
+
+终局后可以只读回看，实现在 `GameStore` 里而不是 UI 层，保持「一处状态」：
+
+- `_history` / `_notations` 是**完整记录**，复盘不改它们；`_plies` 变成游标。
+- `reviewTo(n)` 从 `startFen` 重放前 n 手（O(n)，n < 200，比逐手 undo 简单且不会算错），
+  发一个 `review` 事件让棋盘换局面。非复盘态下 `jumpToPly` 仍然会截断后续着法。
+- 复盘期间 `isOver` 仍为 true：落子、AI、`retract` 全部拒绝；`exitReview()` 回到终局局面。
+- 自动播放只是 `ReviewBar` 里的 `setInterval` 调 `reviewStep(1)`，不进 store。
+
 ## 中文记谱（`engine/notation/chinese.ts`）
 
 `chineseMove(pos, mv)` 把着法翻成中式记谱（`炮二平五` / `马八进七` / `前兵进一`）。
@@ -59,6 +69,7 @@ app ─► game ─► ai ─► engine
 | ------------------ | ----------------------------------- | ---------------------------------- |
 | `jschess:settings` | 模式 / 让子 / 水平 / 动画 / 音效    | 字段非法即忽略                     |
 | `jschess:game`     | 起始 FEN + 着法历史 + 设置 + 时间戳 | 超过 7 天、不足 2 步、history 非法 |
+| `jschess:guide`    | `{ seen: true }`，新手引导看过没有  | 只认 `seen === true`，其余当没看过 |
 
 恢复走 `GameStore.replay(moves)`：遇到非法着法就停，静音发 `restored` 事件
 （不是 `restart`，不能播「新开一局」音效）。所有读写包在 try/catch 里，

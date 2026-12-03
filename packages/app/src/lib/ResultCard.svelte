@@ -24,16 +24,13 @@
   let dismissed = $state(false);
 
   $effect(() => {
-    const off = store.subscribe(() => {
+    const off = store.subscribe((e) => {
       snap = store.state;
+      // 只有「又有一局下完了」才重新弹出。别用 plies 判断——复盘翻页也会变；
+      // 也别比较 outcome 对象——snap 是 $state 代理，`===` 不稳。
+      if (e.type === 'gameOver') dismissed = false;
     });
     return off;
-  });
-
-  // 步数一变就重置「已关闭」，保证下一局终局还能弹出
-  $effect(() => {
-    void snap.plies;
-    dismissed = false;
   });
 
   const visible = $derived(snap.outcome !== null && !dismissed);
@@ -61,6 +58,12 @@
     dismissed = true;
     onOpenSettings();
   }
+
+  /** 看复盘：交给 store 进入只读复盘态，卡片让位给复盘控制条。 */
+  function startReview(): void {
+    dismissed = true;
+    store.enterReview();
+  }
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -79,6 +82,9 @@
       <button type="button" class="result-primary" onclick={restart}>{text.primaryText}</button>
       <button type="button" class="result-secondary" onclick={changeSettings}>
         {text.secondaryText}
+      </button>
+      <button type="button" class="result-review" onclick={startReview}>
+        {COPY.result.review}
       </button>
     </div>
   </div>
@@ -171,6 +177,25 @@
     color: #444;
     background: #f3f3f3;
     border: 0;
+  }
+
+  /* 第三入口做成文字按钮：不要出现第二个红按钮，也别跟主次按钮抢高度 */
+  .result-review {
+    width: 100%;
+    margin-top: 10px;
+    padding: 6px 0;
+    font-family: inherit;
+    font-size: 14px;
+    color: #8a5f68;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .result-review:active {
+    background: #fdf3f5;
   }
 
   @media (max-width: 900px) {

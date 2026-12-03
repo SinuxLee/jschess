@@ -36,9 +36,9 @@
   let sound = $state(soundOn);
 
   // 窄屏用原生下拉代替 size 列表，省空间也不容易误触。
-  /** 悔棋当前是否可点：没有棋或 AI 正在思考时置灰。 */
+  /** 悔棋当前是否可点：没有棋、AI 正在思考或正在复盘时置灰。 */
   let snap = $state(store.state);
-  const canUndo = $derived(snap.plies > 0 && snap.phase === 'IDLE');
+  const canUndo = $derived(snap.plies > 0 && snap.phase === 'IDLE' && !snap.reviewing);
 
   let winW = $state(typeof window === 'undefined' ? 1280 : window.innerWidth);
   const narrow = $derived(winW <= 900);

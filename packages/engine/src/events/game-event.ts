@@ -59,4 +59,13 @@ export type GameEvent =
       readonly undone: number;
       /** 是否从终局状态退回（用于提示「可以接着下」）。 */
       readonly reopened: boolean;
+    }
+  | {
+      /** 复盘游标移动（终局后回看，不改变着法记录）。 */
+      readonly type: 'review';
+      readonly fen: string;
+      /** 游标停在第几步（0 = 开局）。 */
+      readonly ply: number;
+      /** false 表示已经退出复盘，回到终局局面。 */
+      readonly reviewing: boolean;
     };

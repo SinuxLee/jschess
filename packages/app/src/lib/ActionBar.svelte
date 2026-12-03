@@ -26,11 +26,11 @@
   });
 </script>
 
-<div id="mobile_bar">
+<div id="mobile_bar" class:hidden={snap.reviewing}>
   <button
     type="button"
     onclick={() => store.retract()}
-    disabled={snap.plies === 0 || snap.phase !== 'IDLE'}
+    disabled={snap.plies === 0 || snap.phase !== 'IDLE' || snap.reviewing}
     title={snap.phase !== 'IDLE' ? COPY.toast.undoBlocked : undefined}
   >
     悔棋
@@ -41,6 +41,11 @@
 
 <style>
   #mobile_bar {
+    display: none;
+  }
+
+  /* 复盘时整条收起：底部只留复盘控制，避免「悔棋」在只读态被误点 */
+  #mobile_bar.hidden {
     display: none;
   }
 

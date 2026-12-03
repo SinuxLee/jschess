@@ -105,14 +105,20 @@
       animated = store.state.animated;
       return;
     }
-    if (e.type === 'restart' || e.type === 'retract' || e.type === 'restored') {
+    if (
+      e.type === 'restart' ||
+      e.type === 'retract' ||
+      e.type === 'restored' ||
+      e.type === 'review'
+    ) {
       fen = store.state.fen;
       sqSelected = 0;
       lastMotion = 0;
       // 作废进行中的动画，否则它会在新局面上继续写偏移量
       animToken++;
       resetAnim();
-      mateSq = null;
+      // 复盘翻到别的局面时，终局那颗「败将」贴图不该跟着换位置
+      if (e.type === 'review') mateSq = null;
       return;
     }
     if (e.type === 'moveApplied') {

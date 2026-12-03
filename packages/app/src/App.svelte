@@ -23,6 +23,7 @@
   import ResultCard from './lib/ResultCard.svelte';
   import ResumeBanner from './lib/ResumeBanner.svelte';
   import Guide from './lib/Guide.svelte';
+  import ReviewBar from './lib/ReviewBar.svelte';
   import { COPY, seatText } from './copy';
   import {
     loadSettings,
@@ -213,6 +214,8 @@
     {#if guideStep !== 0}
       <Guide step={guideStep} onSkip={dismissGuide} onDone={dismissGuide} />
     {/if}
+
+    <ReviewBar {store} />
 
     <StatusBar {store} />
 

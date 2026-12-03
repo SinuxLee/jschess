@@ -88,6 +88,8 @@ export interface GameStoreSnapshot extends GameState {
   readonly startFen: string;
   /** 当前走棋方是否被将军（棋盘据此把将/帅标红）。 */
   readonly inCheck: boolean;
+  /** 是否处于终局复盘态（棋盘显示历史局面，不接受落子）。 */
+  readonly reviewing: boolean;
 }
 
 export class GameStore {
@@ -108,6 +110,11 @@ export class GameStore {
   private _animated = true;
   /** 终局结果；null 表示对局进行中。终局后不再征询 AI，也不接受落子。 */
   private _outcome: GameOutcome | null = null;
+  /**
+   * 复盘态：终局后回看历史。此时 `_plies` 是游标而不是记录长度，
+   * `_history` / `_notations` 保持完整，退出复盘即回到终局。
+   */
+  private _reviewing = false;
 
   constructor(opts: GameStoreOptions) {
     this._ai = opts.ai;
@@ -135,6 +142,7 @@ export class GameStore {
       history: this._history,
       startFen: this._startFen,
       inCheck: this._pos.inCheck(),
+      reviewing: this._reviewing,
     };
   }
 
@@ -171,6 +179,66 @@ export class GameStore {
     return this._outcome;
   }
 
+  /** 是否处于复盘态。 */
+  get reviewing(): boolean {
+    return this._reviewing;
+  }
+
+  // --- review ------------------------------------------------------------
+
+  /**
+   * 进入复盘。只有终局之后才有效；成功返回 true。
+   *
+   * 进入后停在终局局面，玩家自己往回翻。`_history` 不动，所以能来回走。
+   */
+  enterReview(): boolean {
+    if (this._outcome === null || this._reviewing) return false;
+    this._reviewing = true;
+    this._emitReview();
+    return true;
+  }
+
+  /** 退出复盘，回到终局那一刻的局面。 */
+  exitReview(): void {
+    if (!this._reviewing) return;
+    this._rebuild(this._history.length);
+    this._reviewing = false;
+    this._emitReview();
+  }
+
+  /** 复盘游标跳转：0 = 开局，`history.length` = 终局。不截断着法记录。 */
+  reviewTo(ply: number): void {
+    if (!this._reviewing) return;
+    const target = Math.max(0, Math.min(ply, this._history.length));
+    if (target === this._plies) return;
+    this._rebuild(target);
+    this._emitReview();
+  }
+
+  /** 复盘游标前后移动，自动夹在 [0, 记录长度] 内。 */
+  reviewStep(delta: number): void {
+    this.reviewTo(this._plies + delta);
+  }
+
+  /** 从起始局面重放前 `target` 手；重放失败就停在失败处。 */
+  private _rebuild(target: number): void {
+    fromFen(this._pos, this._startFen, isChecked);
+    let applied = 0;
+    for (; applied < target; applied++) {
+      if (!this._pos.makeMove(this._history[applied]!, isChecked)) break;
+    }
+    this._plies = applied;
+  }
+
+  private _emitReview(): void {
+    this._bus.emit({
+      type: 'review',
+      fen: toFen(this._pos),
+      ply: this._plies,
+      reviewing: this._reviewing,
+    });
+  }
+
   /** True when the current side-to-move is the AI (including dual-AI). */
   shouldAIMove(): boolean {
     if (this.isOver) return false;
@@ -200,6 +268,7 @@ export class GameStore {
     this._notations = [];
     this._phase = GamePhase.IDLE;
     this._outcome = null;
+    this._reviewing = false;
     this._bus.emit({ type: 'stateChanged', state: phaseLabel(this._phase) });
     this._bus.emit({ type: 'restart', fen: toFen(this._pos), wav: WAV.NEWGAME });
   }
@@ -289,6 +358,7 @@ export class GameStore {
    */
   replay(moves: readonly number[]): number {
     if (this._phase !== GamePhase.IDLE) return 0;
+    this._reviewing = false;
     let applied = 0;
     for (const mv of moves) {
       if (!this._isLegal(mv)) break;
@@ -312,6 +382,8 @@ export class GameStore {
   retract(): void {
     if (this._plies === 0) return;
     if (this._phase !== GamePhase.IDLE) return;
+    // 复盘时游标可以往回走，但那是只读的；真要改棋必须先退出复盘
+    if (this._reviewing) return;
 
     const reopened = this.isOver;
     let undone = 0;
@@ -340,6 +412,11 @@ export class GameStore {
    */
   jumpToPly(targetPlies: number): void {
     if (this._phase !== GamePhase.IDLE) return;
+    // 复盘里点棋谱是「翻到那一步」，不是「砍掉后面的棋」
+    if (this._reviewing) {
+      this.reviewTo(targetPlies);
+      return;
+    }
     const target = Math.max(0, Math.min(targetPlies, this._plies));
     if (target === this._plies) return;
 

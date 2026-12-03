@@ -414,3 +414,141 @@ describe('GameStore', () => {
     expect(store.state.history).toEqual([]);
   });
 });
+
+/**
+ * 8 手循环：红车 8 路来回、黑将 4/5 路来回，第 8 手触发三次重复和棋。
+ * 用和棋而不是一步杀，是为了让复盘有足够长的着法记录可翻。
+ */
+const DRAW_FEN = '3k5/9/9/9/9/9/9/9/9/5K2R w - - 0 1';
+const SHUTTLE = [
+  makeMove(makeCoord(11, 12), makeCoord(11, 11)),
+  makeMove(makeCoord(6, 3), makeCoord(7, 3)),
+  makeMove(makeCoord(11, 11), makeCoord(11, 12)),
+  makeMove(makeCoord(7, 3), makeCoord(6, 3)),
+];
+
+async function finishedDraw(): Promise<GameStore> {
+  const store = new GameStore({
+    ai: new AIWorkerClient(new AlwaysMv(0)),
+    initialFen: DRAW_FEN,
+    mode: 2,
+  });
+  for (let round = 0; round < 2; round++) {
+    for (const mv of SHUTTLE) await store.applyHumanMove(mv);
+  }
+  return store;
+}
+
+describe('GameStore 复盘', () => {
+  it('终局前的对局不能进复盘', async () => {
+    const { store } = buildStore();
+    expect(store.enterReview()).toBe(false);
+    expect(store.reviewing).toBe(false);
+  });
+
+  it('终局后进入复盘，停在终局局面', async () => {
+    const store = await finishedDraw();
+    expect(store.isOver).toBe(true);
+    expect(store.state.notations).toHaveLength(8);
+    const endFen = store.state.fen;
+
+    const events: GameEvent[] = [];
+    store.subscribe((e) => events.push(e));
+
+    expect(store.enterReview()).toBe(true);
+    expect(store.reviewing).toBe(true);
+    expect(store.state.plies).toBe(8);
+    expect(store.state.fen).toBe(endFen);
+    expect(events[0]).toMatchObject({ type: 'review', ply: 8, reviewing: true, fen: endFen });
+  });
+
+  it('游标可以来回走，且不截断着法记录', async () => {
+    const store = await finishedDraw();
+    const endFen = store.state.fen;
+    store.enterReview();
+
+    // 第 2 手（黑将挪位）之后是一个既不同于开局、也不同于终局的局面
+    store.reviewTo(2);
+    expect(store.state.plies).toBe(2);
+    const midFen = store.state.fen;
+    expect(midFen).not.toBe(endFen);
+
+    store.reviewTo(0);
+    expect(store.state.fen).toBe(DRAW_FEN);
+
+    // 关键：回到中途再往前走，后面的棋还在（旧实现 jumpToPly 会把它们砍掉）
+    store.reviewTo(2);
+    expect(store.state.fen).toBe(midFen);
+    expect(store.state.history).toHaveLength(8);
+    expect(store.state.notations).toHaveLength(8);
+
+    store.reviewTo(99);
+    expect(store.state.plies).toBe(8);
+    expect(store.state.fen).toBe(endFen);
+
+    store.reviewTo(-5);
+    expect(store.state.plies).toBe(0);
+  });
+
+  it('reviewStep 前后移动并夹在边界上', async () => {
+    const store = await finishedDraw();
+    store.enterReview();
+    store.reviewStep(-1);
+    expect(store.state.plies).toBe(7);
+    store.reviewStep(5);
+    expect(store.state.plies).toBe(8);
+    store.reviewStep(1);
+    expect(store.state.plies).toBe(8);
+  });
+
+  it('复盘时不接受落子、不征询 AI、不能悔棋', async () => {
+    const store = await finishedDraw();
+    const fenBefore = store.state.fen;
+    store.enterReview();
+    store.reviewTo(2);
+    const midFen = store.state.fen;
+
+    expect(store.shouldAIMove()).toBe(false);
+    expect(await store.applyHumanMove(SHUTTLE[0]!)).toBe(false);
+    expect(await store.triggerAIResponse()).toBe(false);
+
+    store.retract();
+    expect(store.state.plies).toBe(2);
+    expect(store.state.fen).toBe(midFen);
+    expect(store.state.history).toHaveLength(8);
+    expect(fenBefore).not.toBe(midFen);
+  });
+
+  it('退出复盘回到终局局面', async () => {
+    const store = await finishedDraw();
+    const endFen = store.state.fen;
+    store.enterReview();
+    store.reviewTo(0);
+    store.exitReview();
+    expect(store.reviewing).toBe(false);
+    expect(store.state.plies).toBe(8);
+    expect(store.state.fen).toBe(endFen);
+    // 退出后对局仍是终局，不会因为「回到终局」又能接着下
+    expect(store.isOver).toBe(true);
+  });
+
+  it('复盘时点棋谱是翻页而不是砍后面的棋', async () => {
+    const store = await finishedDraw();
+    const endFen = store.state.fen;
+    store.enterReview();
+    store.jumpToPly(3);
+    expect(store.state.plies).toBe(3);
+    expect(store.state.history).toHaveLength(8);
+    store.jumpToPly(8);
+    expect(store.state.fen).toBe(endFen);
+  });
+
+  it('重新开始会清掉复盘态', async () => {
+    const store = await finishedDraw();
+    store.enterReview();
+    store.restart();
+    expect(store.reviewing).toBe(false);
+    expect(store.isOver).toBe(false);
+    expect(store.state.plies).toBe(0);
+  });
+});

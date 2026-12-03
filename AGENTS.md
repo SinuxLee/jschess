@@ -125,6 +125,12 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - 终局判定集中在 `engine/rules/outcome.ts`（将死 / 困毙 / 长将 / 重复和棋）。
   `GameStore.isOver` 为 true 后 `shouldAIMove()` 与 `applyHumanMove` 都拒绝，
   悔棋/跳步清除。新增终局类型要同时改 `adjudicate` 与 `Toast.svelte` 的文案。
+- 复盘是 `GameStore` 的一个态（`enterReview` / `reviewTo` / `exitReview`）：`_history`
+  是完整记录、`_plies` 是游标，`reviewTo` 从起点重放，**不能**把记录截断——
+  否则往回翻一步就把后面的棋砍了。复盘期间 `isOver` 仍为 true（落子/AI/悔棋全拒绝），
+  非复盘的 `jumpToPly` 才会截断。新加复盘相关 UI 时记得窄屏底栏要收起。
+- 结算卡「已关闭」只能用 `gameOver` 事件重置：`plies` 一变化就重置会让复盘翻页把卡片
+  弹回来；比较 `snap.outcome` 的引用也不行，`snap` 是 `$state` 代理，`===` 不稳。
 - 记谱必须用「走这步之前」的局面算（`chineseMove(pos, mv)`），前/后取决于同线
   还有没有同名子；算完存进 `state.notations`，UI 不要再自己拼字符串。
 - 存档两个 key：`jschess:settings` / `jschess:game`（见 `app/persist.ts`）。

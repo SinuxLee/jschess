@@ -71,4 +71,21 @@ describe('ResultCard', () => {
     flushSync();
     expect(screen.getByText('红方胜')).toBeTruthy();
   });
+
+  it('点「看复盘」进入复盘并收起卡片', async () => {
+    const { store } = await mateOnce(2);
+    await fireEvent.click(screen.getByText('看复盘'));
+    flushSync();
+    expect(store.reviewing).toBe(true);
+    expect(document.querySelector('.result-card')).toBeNull();
+  });
+
+  it('复盘翻页时卡片不会重新弹出来', async () => {
+    const { store } = await mateOnce(2);
+    await fireEvent.click(screen.getByText('看复盘'));
+    store.reviewTo(0);
+    flushSync();
+    expect(store.state.plies).toBe(0);
+    expect(document.querySelector('.result-card')).toBeNull();
+  });
 });

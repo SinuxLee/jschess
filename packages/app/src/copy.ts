@@ -65,6 +65,20 @@ export const COPY = {
     /** AI 参与的对局→换难度；纯双人→换模式。 */
     secondaryWithAI: '换个难度',
     secondaryTwoPlayer: '换个模式',
+    /** 第三入口：终局后回看。 */
+    review: '看复盘',
+  },
+
+  /** 复盘（终局后回看）。 */
+  review: {
+    tag: '复盘',
+    prev: '上一步',
+    next: '下一步',
+    play: '自动播放',
+    pause: '暂停',
+    exit: '退出复盘',
+    /** 游标位置，如 `12/42 步`。 */
+    progress: '{current}/{total} 步',
   },
 
   /** 断点续局。 */
