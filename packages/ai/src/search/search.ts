@@ -70,6 +70,11 @@ export class Search {
     const startedAt = Date.now();
     const ctx = this._ctx;
     ctx.begin(millis);
+    // 每次搜索都要清掉上一次的着法与进度：Search 实例是跨回合复用的，
+    // 留着旧着法会在「本回合一层都没算完」时返回上一步的棋（可能非法）
+    this._bestMove = 0;
+    this._completedDepth = 0;
+    this._score = 0;
 
     const limit = maxDepth || LIMIT_DEPTH;
     let score = 0;
@@ -90,6 +95,9 @@ export class Search {
       if (score > WIN_VALUE || score < -WIN_VALUE) break;
       ctx.history.decay();
     }
+
+    // 被打断时的子树结果不可信（虽然写入时已过滤），整表作废最省心
+    if (ctx.aborted) ctx.tt.clear();
 
     // 预算再紧也要给一个能落子的着法（depth 1 都没跑完时 bestMove 会是 0）
     if (this._bestMove === 0) this._bestMove = this._fallbackMove();
@@ -179,6 +187,7 @@ export class Search {
         bestVl = vl;
         bestMove = mv;
         if (vl >= beta) {
+          if (ctx.aborted) return { score: vl, move: mv };
           ctx.tt.set(key, lock, depth, HASH_BETA, vl, mv, distance);
           if (!isCapture) ctx.history.add(mv, depth, pos.sdPlayer);
           return { score: vl, move: mv };

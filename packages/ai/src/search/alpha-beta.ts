@@ -12,7 +12,7 @@ import {
   isChecked,
   moveDst,
 } from '@jschess/engine';
-import { mateValue, repValue } from '../eval';
+import { evaluate, mateValue, repValue } from '../eval';
 import type { SearchContext } from './context';
 import { MAX_PLY } from './context';
 import { MovePicker } from './move-picker';
@@ -56,8 +56,7 @@ export function searchFull(
 
   // 空着裁剪：自己先不动，看对方能不能撑住
   if (nullOk && !inCheck && distance > 0) {
-    const vlNull = ctx.pos.vlRed - ctx.pos.vlBlack;
-    const staticEval = pos.sdPlayer === 0 ? vlNull : -vlNull;
+    const staticEval = evaluate(pos);
     if (staticEval >= beta + NULL_OKAY_MARGIN) {
       pos.nullMove(isChecked);
       const vl = -searchFull(ctx, -beta, 1 - beta, depth - 3, false);
@@ -98,6 +97,9 @@ export function searchFull(
     const isCapture = pos.squares[moveDst(mv)] !== 0;
     if (!pos.makeMove(mv, isChecked)) continue;
     searched++;
+    // makeMove 已经把「对方是否被将军」算进 moveStack，这里取用是免费的。
+    // 将军的安静着法不能减深——象棋的杀法几乎都藏在将军里。
+    const givesCheck = pos.inCheck();
 
     let vl: number;
     if (searched === 1) {
@@ -105,7 +107,7 @@ export function searchFull(
     } else {
       // 后期安静着法先减深搜（LMR）；超过窗口再补一次全深度
       let reduction = 0;
-      if (depth >= 3 && !isCapture && !inCheck && searched > 3) {
+      if (depth >= 3 && !isCapture && !givesCheck && !inCheck && searched > 3) {
         reduction = searched > 8 && depth >= 5 ? 2 : 1;
       }
       vl = -searchFull(ctx, -alpha - 1, -alpha, depth - 1 - reduction, true);
@@ -123,6 +125,8 @@ export function searchFull(
     if (vl > bestVl) {
       bestVl = vl;
       if (vl >= beta) {
+        // 被打断的搜索分值不可信，别把它写进置换表污染下一步
+        if (ctx.aborted) return vl;
         if (!isCapture) {
           ctx.killers.add(ply, side, mv);
           ctx.history.add(mv, depth, side);

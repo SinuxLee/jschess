@@ -71,7 +71,11 @@ export interface MatchResult {
 
 export interface MatchOptions {
   readonly games?: number;
+  /** 固定深度对比（与时间无关），用来把「棋力」和「时间管理」分开看。 */
+  readonly depth?: number;
   readonly millis?: number;
+  /** B 方的思考预算；默认与 A 相同。用来做「等墙钟时间」对比。 */
+  readonly millisB?: number;
   readonly maxPlies?: number;
   readonly a?: PlayerFactory;
   readonly b?: PlayerFactory;
@@ -99,6 +103,8 @@ export function playOneGame(
   millis: number,
   maxPlies: number,
   lineIndex: number,
+  depth = 0,
+  millisB = -1,
 ): GameResult {
   const pos = new Position();
   fromFen(pos, INITIAL_FEN, isChecked);
@@ -114,7 +120,8 @@ export function playOneGame(
   let plies = 0;
   while (plies < maxPlies) {
     const mover = pos.sdPlayer === 0 ? red : black;
-    const mv = mover.move(pos, millis);
+    const budget = mover === red ? millis : millisB > 0 ? millisB : millis;
+    const mv = mover.move(pos, budget, depth);
     if (!mv) {
       return {
         winner: pos.sdPlayer === 0 ? 'b' : 'a',
@@ -147,7 +154,9 @@ export function playOneGame(
 export function playMatch(opts: MatchOptions = {}): MatchResult {
   const games = opts.games ?? 20;
   const millis = opts.millis ?? 100;
+  const millisB = opts.millisB ?? millis;
   const maxPlies = opts.maxPlies ?? 300;
+  const depth = opts.depth ?? 0;
   const aFactory = opts.a ?? currentPlayer;
   const bFactory = opts.b ?? baselinePlayer;
 
@@ -157,7 +166,7 @@ export function playMatch(opts: MatchOptions = {}): MatchResult {
   const t0 = Date.now();
 
   for (let i = 0; i < games; i++) {
-    const r = playOneGame(a, b, i % 2 === 0, millis, maxPlies, Math.floor(i / 2));
+    const r = playOneGame(a, b, i % 2 === 0, millis, maxPlies, Math.floor(i / 2), depth, millisB);
     results.push(r);
     opts.onGame?.(r, i);
   }

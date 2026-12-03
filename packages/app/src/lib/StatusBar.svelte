@@ -4,11 +4,15 @@
    * 桌面端隐藏（由 app.css 控制），桌面信息密度交给棋盘和棋谱卡。
    */
   import type { GameStore } from '@jschess/game';
+  import { AI_MILLIS } from '@jschess/game';
   import { COPY, fmt, checkText, humanSideOf } from '../copy';
 
   const { store }: { store: GameStore } = $props();
 
   let snap = $state(store.state);
+
+  /** 思考预算换算成「约 N 秒」：1600ms 档转圈两秒会让人以为卡死了。 */
+  const etaSeconds = $derived(Math.max(1, Math.round(AI_MILLIS[snap.level] / 1000)));
 
   $effect(() => {
     const off = store.subscribe(() => {
@@ -31,7 +35,7 @@
     </span>
   {/if}
   {#if snap.phase === 'THINKING'}
-    <span class="thinking">{COPY.status.thinking}</span>
+    <span class="thinking">{fmt(COPY.status.thinkingEta, { sec: etaSeconds })}</span>
   {/if}
 </div>
 

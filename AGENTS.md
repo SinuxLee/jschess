@@ -157,6 +157,13 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - 终局判定集中在 `engine/rules/outcome.ts`（将死 / 困毙 / 长将 / 重复和棋）。
   `GameStore.isOver` 为 true 后 `shouldAIMove()` 与 `applyHumanMove` 都拒绝，
   悔棋/跳步清除。新增终局类型要同时改 `adjudicate` 与 `Toast.svelte` 的文案。
+- 评估项（`ai/eval/terms.ts`）**只在残局启用**：它要扫全盘 90 格，叶子上调用会把
+  NPS 砍掉约 1/4，实测让开局少算一层，净亏。别顺手在中局打开。
+- LMR 不要 reduce **将军的安静着法**（`pos.inCheck()` 在 makeMove 后是免费的）。
+  象棋的杀法几乎都藏在将军里，减深会直接漏杀。
+- 置换表跨搜索复用（按「代」淘汰），但**搜索被中止时整表清掉**：中止子树的分值
+  不可信，留着会污染下一步。`Search` 实例跨回合复用，`searchMain` 开头必须把
+  `bestMove` 清零，否则「本回合一层都没跑完」时会返回上一步的棋（可能非法）。
 - 复盘是 `GameStore` 的一个态（`enterReview` / `reviewTo` / `exitReview`）：`_history`
   是完整记录、`_plies` 是游标，`reviewTo` 从起点重放，**不能**把记录截断——
   否则往回翻一步就把后面的棋砍了。复盘期间 `isOver` 仍为 true（落子/AI/悔棋全拒绝），

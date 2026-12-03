@@ -18,7 +18,7 @@ import {
   sideTag,
   type Position,
 } from '@jschess/engine';
-import { PIECE_VALUES } from '../eval/material';
+import { EVAL_PIECE_VALUES } from '../eval/material';
 
 const KING_DELTA = [
   [-1, 0],
@@ -61,8 +61,8 @@ export function minAttackerValue(pos: Position, sq: number, side: number): numbe
   const y = getY(sq);
   let best = 0;
   const take = (pc: number): void => {
-    const v = PIECE_VALUES[pc & 7] ?? 0;
-    if (v < PIECE_VALUES[PieceType.KING]! && (best === 0 || v < best)) best = v;
+    const v = EVAL_PIECE_VALUES[pc & 7] ?? 0;
+    if (v < EVAL_PIECE_VALUES[PieceType.KING]! && (best === 0 || v < best)) best = v;
   };
 
   // 兵/卒：正前方与左右（简化：都当作能攻击，略保守）
@@ -137,8 +137,8 @@ export function seeScore(pos: Position, mv: number): number {
   const victim = pos.squares[dst]!;
   if (victim === 0) return 0;
 
-  const victimValue = PIECE_VALUES[victim & 7] ?? 0;
-  const attackerValue = PIECE_VALUES[pos.squares[src]! & 7] ?? 0;
+  const victimValue = EVAL_PIECE_VALUES[victim & 7] ?? 0;
+  const attackerValue = EVAL_PIECE_VALUES[pos.squares[src]! & 7] ?? 0;
   // 目标格被对方保着吗？oppTag(pos.sdPlayer) 是「对方的棋子标记」
   const defended = minAttackerValue(pos, dst, pos.sdPlayer === 0 ? 1 : 0) > 0;
   return victimValue - (defended ? attackerValue : 0);

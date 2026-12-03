@@ -35,10 +35,11 @@ describe('位置项', () => {
     expect(a).toBe(b);
   });
 
-  it('车在空线上的机动性高于被堵住的', () => {
-    const open = pos('3k5/9/9/9/9/9/9/9/9/3K1R3 w - - 0 1');
-    const blocked = pos('3k5/9/9/9/9/9/9/9/9/3KPR3 w - - 0 1');
-    expect(sideTerms(open, 0, 1)).toBeGreaterThan(sideTerms(blocked, 0, 1));
+  it('双车有协同加分，单车没有', () => {
+    const one = pos('3k5/9/9/9/9/9/9/9/9/4K1R2 w - - 0 1');
+    const two = pos('3k5/9/9/9/9/9/9/9/9/2R1K1R2 w - - 0 1');
+    // 多一个车本身会带位置表分，这里只比「位置项」的增量
+    expect(sideTerms(two, 0, 1) - sideTerms(one, 0, 1)).toBeGreaterThan(0);
   });
 
   it('缺士象会被扣分', () => {

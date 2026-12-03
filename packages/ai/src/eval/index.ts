@@ -8,25 +8,34 @@
  */
 import { MATE_VALUE, DRAW_VALUE, ADVANCED_VALUE, WIN_VALUE, type Position } from '@jschess/engine';
 import { PIECE_VALUES } from './material';
+import { endgameTerm } from './endgame';
+import { phaseOf, weightsOf } from './phase';
+import { positionTerms } from './terms';
 
 /**
- * 静态评估：子力 + 位置表（由 Position 增量维护的 vlRed / vlBlack）+
- * 先手补偿。S4 会在这里接上可组合的评估项，接口不变。
+ * 静态评估。
+ *
+ * 三个来源：子力 + 位置表（`Position` 增量维护的 vlRed/vlBlack），加上
+ * **只在残局启用**的位置项与残局知识。
+ *
+ * 为什么残局才启用：位置项要扫全盘 90 格，叶子节点上调用一次就吃掉约 1/4 的
+ * 节点吞吐，实测会让开局少算一层——少一层比「多几个倾向分」亏得多。
+ * 残局盘面稀疏、搜索分支少，扫盘成本低，而残局知识（赢不了 / 必胜）恰恰
+ * 是子力表看不出来的部分。
  */
 export function evaluate(pos: Position): number {
-  const vl =
-    (pos.sdPlayer === 0 ? pos.vlRed - pos.vlBlack : pos.vlBlack - pos.vlRed) + ADVANCED_VALUE;
+  const diff = pos.sdPlayer === 0 ? pos.vlRed - pos.vlBlack : pos.vlBlack - pos.vlRed;
+  const basic = diff + ADVANCED_VALUE;
+
+  if (phaseOf(pos) !== 'endgame') return basic === 0 ? DRAW_VALUE : basic;
+
+  const weights = weightsOf('endgame');
+  const terms = positionTerms(pos, weights.safety);
+  const red = pos.vlRed + weights.terms * terms.red + weights.endgame * endgameTerm(pos, 0);
+  const black = pos.vlBlack + weights.terms * terms.black + weights.endgame * endgameTerm(pos, 1);
+  const endgameDiff = Math.round(red - black);
+  const vl = (pos.sdPlayer === 0 ? endgameDiff : -endgameDiff) + ADVANCED_VALUE;
   return vl === 0 ? DRAW_VALUE : vl;
-}
-
-/** 子力总值（双方之和），用于判断开局/中局/残局阶段。 */
-export function materialTotal(pos: Position): number {
-  return pos.vlRed + pos.vlBlack;
-}
-
-/** 单方子力价值（红方视角），残局知识会用到。 */
-export function sideMaterial(pos: Position, side: 0 | 1): number {
-  return side === 0 ? pos.vlRed : pos.vlBlack;
 }
 
 /**

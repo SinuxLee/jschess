@@ -22,10 +22,15 @@ export interface PhaseWeights {
   readonly endgame: number;
 }
 
+/**
+ * 权重刻意压低：位置项的量级能到 ±100，若按 1.0 计入就和「半个车」等价，
+ * 实测会盖过子力判断（对基线 -200 Elo）。现在整体约打三折，只作为
+ * 「子力接近时的倾向」，让搜索仍然是主要决策者。
+ */
 const WEIGHTS: Readonly<Record<Phase, PhaseWeights>> = {
-  opening: { terms: 0.6, safety: 1, endgame: 0 },
-  middlegame: { terms: 1, safety: 1.1, endgame: 0.3 },
-  endgame: { terms: 1.2, safety: 0.4, endgame: 1.4 },
+  opening: { terms: 0.2, safety: 0.3, endgame: 0 },
+  middlegame: { terms: 0.35, safety: 0.35, endgame: 0.1 },
+  endgame: { terms: 0.4, safety: 0.15, endgame: 0.45 },
 };
 
 export function phaseOf(pos: Position): Phase {

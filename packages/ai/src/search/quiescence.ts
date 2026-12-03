@@ -11,7 +11,7 @@ import { generateMoves, isChecked, moveDst } from '@jschess/engine';
 import { MAX_PLY } from './context';
 import { evaluate, repValue } from '../eval';
 import type { SearchContext } from './context';
-import { PIECE_VALUES } from '../eval/material';
+import { EVAL_PIECE_VALUES } from '../eval/material';
 import { seeScore } from './see';
 
 export function searchQuiescence(ctx: SearchContext, alphaIn: number, beta: number): number {
@@ -37,7 +37,7 @@ export function searchQuiescence(ctx: SearchContext, alphaIn: number, beta: numb
   for (const mv of moves) {
     const victim = pos.squares[moveDst(mv)]!;
     if (victim === 0) continue;
-    order.push(mv, (PIECE_VALUES[victim & 7] ?? 0) * 16 + seeScore(pos, mv));
+    order.push(mv, (EVAL_PIECE_VALUES[victim & 7] ?? 0) * 16 + seeScore(pos, mv));
   }
 
   const count = order.length / 2;
@@ -60,8 +60,10 @@ export function searchQuiescence(ctx: SearchContext, alphaIn: number, beta: numb
   for (let i = 0; i < count; i++) {
     const mv = order[i * 2]!;
     const score = order[i * 2 + 1]!;
-    // 赢得还不够填平差距，且没可能翻盘 → 跳过（delta 剪枝）
-    if (best + (score >> 4) + 120 < alpha) continue;
+    // delta 剪枝：吃到的子（评估量级）还填不平差距就跳过。
+    // 注意单位必须是评估量级——排序用的子力值只有一半，会误剪吃车。
+    const gain = Math.floor(score / 16);
+    if (best + gain + 60 < alpha) continue;
     if (!pos.makeMove(mv, isChecked)) continue;
     const vl = -searchQuiescence(ctx, -beta, -alpha);
     pos.undoMakeMove();

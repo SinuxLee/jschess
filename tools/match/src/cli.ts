@@ -16,11 +16,17 @@ function arg(name: string, fallback: number): number {
 const games = arg('games', 20);
 const millis = arg('millis', 100);
 const maxPlies = arg('maxPlies', 300);
+// --depth 6 表示固定深度对比：把「棋力」和「时间管理」分开看
+const depth = arg('depth', 0);
+// B 方预算（默认同 A）：用来做「等墙钟时间」对比，抵消旧版超时的影响
+const millisB = arg('millisB', 0);
 
 const r = playMatch({
   games,
   millis,
   maxPlies,
+  ...(depth > 0 ? { depth } : {}),
+  ...(millisB > 0 ? { millisB } : {}),
   onGame: (g, i) => {
     const tag = g.winner === 'draw' ? '和' : g.winner === 'a' ? 'A(新)胜' : 'B(旧)胜';
     console.log(
@@ -31,6 +37,7 @@ const r = playMatch({
 
 const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
 console.log('---');
-console.log(`局数 ${r.games}（每步 ${millis}ms）  A胜 ${r.winsA}  B胜 ${r.winsB}  和 ${r.draws}`);
+const mode = depth > 0 ? `固定深度 ${depth}` : `每步 ${millis}ms`;
+console.log(`局数 ${r.games}（${mode}）  A胜 ${r.winsA}  B胜 ${r.winsB}  和 ${r.draws}`);
 console.log(`A 得分率 ${pct(r.scoreA)}  Elo 差 ${r.eloDiff > 0 ? '+' : ''}${r.eloDiff}`);
 console.log(`耗时 ${(r.elapsedMs / 1000).toFixed(1)}s`);

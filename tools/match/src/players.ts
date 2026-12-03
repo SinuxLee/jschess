@@ -16,13 +16,13 @@ export function currentPlayer(): Player {
   let bound: Position | null = null;
   return {
     name: 'current',
-    move(pos: Position, millis: number): number {
+    move(pos: Position, millis: number, depth = 0): number {
       // 每局都是新 Position；Search 绑在旧局面上会算出别的棋，必须重绑
       if (search === null || bound !== pos) {
         search = new Search(pos);
         bound = pos;
       }
-      search.searchMain(64, millis);
+      search.searchMain(depth > 0 ? depth : 64, depth > 0 ? undefined : millis);
       return search.bestMove;
     },
   };
@@ -34,12 +34,12 @@ export function baselinePlayer(): Player {
   let bound: Position | null = null;
   return {
     name: 'baseline',
-    move(pos: Position, millis: number): number {
+    move(pos: Position, millis: number, depth = 0): number {
       if (search === null || bound !== pos) {
         search = new BaselineSearch(pos);
         bound = pos;
       }
-      search.searchMain(64, millis);
+      search.searchMain(depth > 0 ? depth : 64, depth > 0 ? undefined : millis);
       return search.bestMove;
     },
   };

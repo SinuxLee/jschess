@@ -12,7 +12,7 @@ export interface Player {
    * 返回该局面下的着法；返回 0 表示没有着法。
    * 实现允许改动 `pos`（搜索需要走子），但必须在返回前还原。
    */
-  move(pos: Position, millis: number): number;
+  move(pos: Position, millis: number, depth?: number): number;
 }
 
 export type PlayerFactory = () => Player;
