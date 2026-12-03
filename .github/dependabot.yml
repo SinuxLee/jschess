@@ -20,6 +20,18 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+      # 大版本也合成一个：它们是「要动手迁移」的信号，不该占五个 PR 位
+      majors:
+        applies-to: version-updates
+        update-types:
+          - 'major'
+    ignore:
+      # TS 7（原生重写）还没被 svelte-check 4.7 支持：
+      # 安装后 svelte-check 直接抛 TypeError（ts6.js: undefined.newLine），
+      # 等 svelte-check 声明支持再解禁。
+      - dependency-name: 'typescript'
+        update-types:
+          - 'version-update:semver-major'
 
   - package-ecosystem: 'github-actions'
     directory: '/'

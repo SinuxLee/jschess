@@ -63,6 +63,10 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - 覆盖率阈值卡在 80%（statements / branches / functions / lines），配置在
   `vitest.coverage.config.ts`。不统计：`*.test.ts`、`__fixtures__`、`test-utils`、
   `index.ts`（纯 re-export）、`main.ts`（启动引导）。
+- 根配置用 `test.projects` 聚合四个包，**没有** `vitest.workspace.ts`
+  （vitest 5 不再读它）。新增包要同时加进 `projects`，否则根 `test:coverage` 跑不到它。
+- vitest 5 的 v8 覆盖率不再重复统计 svelte 编译产物，语句总数比 3.x 少约三分之一，
+  别拿新旧百分比直接对比。
 - 新增业务代码必须带测试；覆盖率掉了先补测试，不要下调阈值。
 - 交互回归（多视口、真实点击、截图）用 Playwright 手动跑，不在 CI 里，因为它依赖浏览器环境。
 
@@ -76,9 +80,12 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - `packages/app/vite.config.ts` 的 `base: '/jschess/'` 由 Pages 子路径决定，改成 `/`
   线上静态资源全 404。
 - `v*` tag 已在 `github-pages` 环境的部署白名单里，重建环境规则时别漏。
-- 依赖更新由 `.github/dependabot.yml` 走 `bun` 生态（小版本/补丁合成一个 PR）。
-  **别改回 `npm`**：npm 生态不认 `bun.lock`，生成的 PR 过不了 `--frozen-lockfile`，
-  历史上 vitest 升级就是这么挂的。合并依赖 PR 后本地要 `bun install` 再提交 lockfile。
+- 依赖更新由 `.github/dependabot.yml` 走 `bun` 生态，小版本/补丁与**大版本各合成一个 PR**。
+  **别改回 `npm`**：npm 生态不认 `bun.lock`，生成的 PR 过不了 `--frozen-lockfile`。
+  合并依赖 PR 后本地要 `bun install` 再提交 lockfile；`prettier` 升级常连带格式变化，
+  CI 报的 `format:check` 是真问题，`bun run format` 即可。
+  `typescript` 的 major 已被 ignore：TS 7 会让 svelte-check 4.7 崩（`ts6.js` 里
+  `undefined.newLine`），等它支持了再解禁。
 
 ## 文档同步（硬性）
 
