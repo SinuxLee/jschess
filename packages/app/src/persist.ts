@@ -8,6 +8,7 @@ import type { AIMode, Handicap, Level } from '@jschess/game';
 
 const SETTINGS_KEY = 'jschess:settings';
 const GAME_KEY = 'jschess:game';
+const GUIDE_KEY = 'jschess:guide';
 
 /** 存档超过这个时间就丢掉，免得半个月前的半局突然弹出来。 */
 const GAME_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -111,4 +112,23 @@ export function saveGame(g: SavedGame): void {
 
 export function clearGame(): void {
   removeKey(GAME_KEY);
+}
+
+/**
+ * 新手引导是否已展示过。只认 `seen === true`，旧值或脏数据一律当作没看过
+ * （宁可多教一次，也不要让新人对着棋盘猜怎么走）。
+ */
+export function loadGuideSeen(): boolean {
+  const raw = readJson(GUIDE_KEY) as { seen?: unknown } | null;
+  return raw?.seen === true;
+}
+
+/** 记下「引导已展示」。首屏渲染时就写，避免刷新后反复弹。 */
+export function saveGuideSeen(): void {
+  writeJson(GUIDE_KEY, { seen: true, at: Date.now() });
+}
+
+/** 清掉引导标记，仅测试与「重置」类操作使用。 */
+export function clearGuideSeen(): void {
+  removeKey(GUIDE_KEY);
 }

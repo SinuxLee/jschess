@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import App from './App.svelte';
+import { COPY } from './copy';
+import { loadGuideSeen, saveGuideSeen, saveGame } from './persist';
 
 /**
  * App 是唯一把 Worker / Store / Audio 串起来的组件，这里用一个假 Worker 顶掉真实线程，
@@ -112,5 +114,45 @@ describe('App', () => {
     await waitFor(() => expect(FakeWorker.instances).toHaveLength(1));
     unmount();
     expect(FakeWorker.instances[0]!.terminated).toBe(true);
+  });
+
+  it('首次进入展示新手引导，走完第一步后收起到「知道了」', async () => {
+    render(App);
+    await waitFor(() => expect(document.querySelectorAll('.cell')).toHaveLength(90));
+    expect(screen.getByText(COPY.guide.step1)).toBeTruthy();
+
+    const cell = (sq: number) => document.querySelector(`[aria-label="cell-${sq}"]`) as HTMLElement;
+    await fireEvent.click(cell(0x93));
+    await waitFor(() => expect(screen.getByText(COPY.guide.step2)).toBeTruthy());
+
+    await fireEvent.click(cell(0x83));
+    await waitFor(() => expect(screen.getByText(COPY.guide.step3)).toBeTruthy());
+
+    await fireEvent.click(screen.getByText(COPY.guide.next));
+    expect(screen.queryByText(COPY.guide.step3)).toBeNull();
+    // 看过就落标记，下次进来不再打扰
+    expect(loadGuideSeen()).toBe(true);
+  });
+
+  it('看过引导后不再出现', async () => {
+    saveGuideSeen();
+    render(App);
+    await waitFor(() => expect(document.querySelectorAll('.cell')).toHaveLength(90));
+    expect(screen.queryByText(COPY.guide.step1)).toBeNull();
+  });
+
+  it('有未完成对局时不插播引导', async () => {
+    saveGame({
+      startFen: 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1',
+      history: [0x8393, 0x5534],
+      mode: 0,
+      handicap: 0,
+      level: 0,
+      updatedAt: Date.now(),
+    });
+    render(App);
+    await waitFor(() => expect(document.querySelectorAll('.cell')).toHaveLength(90));
+    expect(screen.getByText('有一局没下完')).toBeTruthy();
+    expect(screen.queryByText(COPY.guide.step1)).toBeNull();
   });
 });

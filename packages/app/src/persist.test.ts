@@ -5,6 +5,9 @@ import {
   loadGame,
   saveGame,
   clearGame,
+  loadGuideSeen,
+  saveGuideSeen,
+  clearGuideSeen,
   type SavedGame,
 } from './persist';
 
@@ -85,5 +88,25 @@ describe('game', () => {
   it('缺字段的旧格式当作没有存档', () => {
     localStorage.setItem('jschess:game', JSON.stringify({ mode: 0 }));
     expect(loadGame(NOW)).toBeNull();
+  });
+});
+
+describe('guide', () => {
+  it('默认没看过', () => {
+    expect(loadGuideSeen()).toBe(false);
+  });
+
+  it('标记后读得到，清掉又回到没看过', () => {
+    saveGuideSeen();
+    expect(loadGuideSeen()).toBe(true);
+    clearGuideSeen();
+    expect(loadGuideSeen()).toBe(false);
+  });
+
+  it('脏数据当作没看过，不会挡住启动', () => {
+    localStorage.setItem('jschess:guide', '{oops');
+    expect(loadGuideSeen()).toBe(false);
+    localStorage.setItem('jschess:guide', JSON.stringify({ seen: 'yes' }));
+    expect(loadGuideSeen()).toBe(false);
   });
 });

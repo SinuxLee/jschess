@@ -22,6 +22,7 @@
   import ActionBar from './lib/ActionBar.svelte';
   import ResultCard from './lib/ResultCard.svelte';
   import ResumeBanner from './lib/ResumeBanner.svelte';
+  import Guide from './lib/Guide.svelte';
   import { COPY, seatText } from './copy';
   import {
     loadSettings,
@@ -29,6 +30,8 @@
     loadGame,
     saveGame,
     clearGame,
+    loadGuideSeen,
+    saveGuideSeen,
     type SavedGame,
   } from './persist';
 
@@ -39,6 +42,8 @@
   let soundOn = $state(true);
   /** 读到的未完成对局；玩家处理前一直显示续局条。 */
   let resume = $state<SavedGame | null>(null);
+  /** 新手引导步骤；0 = 不显示。 */
+  let guideStep = $state<0 | 1 | 2 | 3>(0);
 
   /** 同一回合最多向 AI 要几次，防止返回非法着法时无休止重试。 */
   const AI_MAX_ATTEMPTS = 3;
@@ -103,9 +108,29 @@
     };
     persistSettings = persist;
 
+    // 新手引导：第一次进来、且没有待续的局，才教这三步。
+    // 首屏就落「看过」标记，否则刷新一次又弹一遍。
+    if (!savedGame && !loadGuideSeen()) {
+      guideStep = 1;
+      saveGuideSeen();
+    }
+    /** 第 2 步要确认人类真的选过子，否则 AI 的首手会把引导直接推到第 3 步。 */
+    let guideArmed = false;
+
     const off = s.subscribe((e: GameEvent) => {
+      if (e.type === 'select') {
+        if (guideStep === 1) {
+          guideStep = 2;
+          guideArmed = true;
+        }
+        return;
+      }
       if (e.type === 'moveApplied') {
         aiAttempts = 0;
+        if (guideArmed) {
+          guideStep = 3;
+          guideArmed = false;
+        }
         persist();
         return;
       }
@@ -164,6 +189,11 @@
   function dismissResume(): void {
     resume = null;
   }
+
+  /** 跳过或看完引导都收起来；「看过」的标记在首屏已经落了。 */
+  function dismissGuide(): void {
+    guideStep = 0;
+  }
 </script>
 
 <div id="game_root">
@@ -178,6 +208,10 @@
         onDiscard={discardSaved}
         onDismiss={dismissResume}
       />
+    {/if}
+
+    {#if guideStep !== 0}
+      <Guide step={guideStep} onSkip={dismissGuide} onDone={dismissGuide} />
     {/if}
 
     <StatusBar {store} />
