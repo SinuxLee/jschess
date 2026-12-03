@@ -22,11 +22,5 @@ export const PIECE_VALUES: readonly number[] = Object.freeze([
  * 去估算「吃一个车能涨多少分」，会把收益低估一半，导致连吃车的着法都被剪掉。
  */
 export const EVAL_PIECE_VALUES: readonly number[] = Object.freeze([
-  10_000,
-  20,
-  20,
-  95,
-  200,
-  95,
-  30,
+  10_000, 20, 20, 95, 200, 95, 30,
 ]);
