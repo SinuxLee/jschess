@@ -6,6 +6,14 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // vitest 5 不再读 vitest.workspace.ts，改用 projects；
+    // 每个包仍保留自己的 vitest.config.ts（含 app 的 svelte 预处理）
+    projects: [
+      'packages/engine/vitest.config.ts',
+      'packages/ai/vitest.config.ts',
+      'packages/game/vitest.config.ts',
+      'packages/app/vitest.config.ts',
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'lcov'],
