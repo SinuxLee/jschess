@@ -76,6 +76,9 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - `packages/app/vite.config.ts` 的 `base: '/jschess/'` 由 Pages 子路径决定，改成 `/`
   线上静态资源全 404。
 - `v*` tag 已在 `github-pages` 环境的部署白名单里，重建环境规则时别漏。
+- 依赖更新由 `.github/dependabot.yml` 走 `bun` 生态（小版本/补丁合成一个 PR）。
+  **别改回 `npm`**：npm 生态不认 `bun.lock`，生成的 PR 过不了 `--frozen-lockfile`，
+  历史上 vitest 升级就是这么挂的。合并依赖 PR 后本地要 `bun install` 再提交 lockfile。
 
 ## 文档同步（硬性）
 
