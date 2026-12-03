@@ -63,6 +63,42 @@ app ─► game ─► ai ─► engine
 - 数字：红方汉字、黑方阿拉伯数字；车炮兵将帅的进/退写步数，马相仕写目标纵线。
 - 记谱由 `GameStore` 在落子时算好并存在 `state.notations` 里，UI 只负责显示。
 
+## 搜索（`ai/search`）
+
+分层组合，`Search` 只做编排：
+
+| 模块                        | 职责                                                        |
+| --------------------------- | ----------------------------------------------------------- |
+| `search.ts`                 | 迭代加深、Aspiration Window、根节点、提交 bestMove          |
+| `alpha-beta.ts`             | PVS、空着裁剪、LMR、将军延伸、置换表读写                    |
+| `quiescence.ts`             | 静态搜索：只展开吃子，SEE + delta 剪枝                      |
+| `move-picker.ts`            | 分层惰性出子：hash → 赚的吃子 → killer → history → 亏子吃子 |
+| `table.ts`                  | 置换表，按「代」淘汰，跨搜索复用（不再每次清零）            |
+| `history.ts` / `killers.ts` | 经验值按 (走棋方, from, to) / (ply, 走棋方) 分开            |
+| `see.ts`                    | 简化 SEE：净赚多少 + 目标格是否有人保                       |
+| `time.ts`                   | soft/hard 双截止；每 1024 节点检查，剩余 <1/4 预算不开新层  |
+
+评估从 `engine` 搬到 `ai/eval`：规则包只回答「什么着法合法」，分值属于搜索语义。
+`Position.distance`（搜索层数）仍留在 Position 上——null move 要改棋盘状态，搬出去得不偿失。
+
+## 搜索（`ai/search`）
+
+分层组合，`Search` 只做编排：
+
+| 模块                        | 职责                                                        |
+| --------------------------- | ----------------------------------------------------------- |
+| `search.ts`                 | 迭代加深、Aspiration Window、根节点、提交 bestMove          |
+| `alpha-beta.ts`             | PVS、空着裁剪、LMR、将军延伸、置换表读写                    |
+| `quiescence.ts`             | 静态搜索：只展开吃子，SEE + delta 剪枝                      |
+| `move-picker.ts`            | 分层惰性出子：hash → 赚的吃子 → killer → history → 亏子吃子 |
+| `table.ts`                  | 置换表，按「代」淘汰，跨搜索复用（不再每次清零）            |
+| `history.ts` / `killers.ts` | 经验值按 (走棋方, from, to) / (ply, 走棋方) 分开            |
+| `see.ts`                    | 简化 SEE：净赚多少 + 目标格是否有人保                       |
+| `time.ts`                   | soft/hard 双截止；每 1024 节点检查，剩余 <1/4 预算不开新层  |
+
+评估从 `engine` 搬到 `ai/eval`：规则包只回答「什么着法合法」，分值属于搜索语义。
+`Position.distance`（搜索层数）仍留在 Position 上——null move 要改棋盘状态，搬出去得不偿失。
+
 ## 开局库（`ai/book`）
 
 | 项       | 约定                                                                                 |
@@ -75,6 +111,42 @@ app ─► game ─► ai ─► engine
 | 加载     | 动态 `import('../book.json')`，Vite 拆成独立 chunk（约 88KB gzip），首次命中前不下载 |
 
 命中耗时：加载后 0.1ms 量级；首次含 244KB JSON 解析约 30ms，只发生一次。
+
+## 搜索（`ai/search`）
+
+分层组合，`Search` 只做编排：
+
+| 模块                        | 职责                                                        |
+| --------------------------- | ----------------------------------------------------------- |
+| `search.ts`                 | 迭代加深、Aspiration Window、根节点、提交 bestMove          |
+| `alpha-beta.ts`             | PVS、空着裁剪、LMR、将军延伸、置换表读写                    |
+| `quiescence.ts`             | 静态搜索：只展开吃子，SEE + delta 剪枝                      |
+| `move-picker.ts`            | 分层惰性出子：hash → 赚的吃子 → killer → history → 亏子吃子 |
+| `table.ts`                  | 置换表，按「代」淘汰，跨搜索复用（不再每次清零）            |
+| `history.ts` / `killers.ts` | 经验值按 (走棋方, from, to) / (ply, 走棋方) 分开            |
+| `see.ts`                    | 简化 SEE：净赚多少 + 目标格是否有人保                       |
+| `time.ts`                   | soft/hard 双截止；每 1024 节点检查，剩余 <1/4 预算不开新层  |
+
+评估从 `engine` 搬到 `ai/eval`：规则包只回答「什么着法合法」，分值属于搜索语义。
+`Position.distance`（搜索层数）仍留在 Position 上——null move 要改棋盘状态，搬出去得不偿失。
+
+## 搜索（`ai/search`）
+
+分层组合，`Search` 只做编排：
+
+| 模块                        | 职责                                                        |
+| --------------------------- | ----------------------------------------------------------- |
+| `search.ts`                 | 迭代加深、Aspiration Window、根节点、提交 bestMove          |
+| `alpha-beta.ts`             | PVS、空着裁剪、LMR、将军延伸、置换表读写                    |
+| `quiescence.ts`             | 静态搜索：只展开吃子，SEE + delta 剪枝                      |
+| `move-picker.ts`            | 分层惰性出子：hash → 赚的吃子 → killer → history → 亏子吃子 |
+| `table.ts`                  | 置换表，按「代」淘汰，跨搜索复用（不再每次清零）            |
+| `history.ts` / `killers.ts` | 经验值按 (走棋方, from, to) / (ply, 走棋方) 分开            |
+| `see.ts`                    | 简化 SEE：净赚多少 + 目标格是否有人保                       |
+| `time.ts`                   | soft/hard 双截止；每 1024 节点检查，剩余 <1/4 预算不开新层  |
+
+评估从 `engine` 搬到 `ai/eval`：规则包只回答「什么着法合法」，分值属于搜索语义。
+`Position.distance`（搜索层数）仍留在 Position 上——null move 要改棋盘状态，搬出去得不偿失。
 
 ## 开局库（`ai/book`）
 

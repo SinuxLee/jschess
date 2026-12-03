@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { Position } from './position';
-import { fromFen } from './fen';
-import { isChecked } from './movegen';
-import { evaluate, repValue, mateValue } from './evaluate';
-import { MATE_VALUE, DRAW_VALUE, ADVANCED_VALUE } from '../primitives/constants';
-import { makeCoord } from '../primitives/coords';
-import { makePiece } from '../primitives/piece';
-import { PieceType, Color } from '../primitives/constants';
+import {
+  Position,
+  fromFen,
+  isChecked,
+  makeCoord,
+  makePiece,
+  PieceType,
+  Color,
+  MATE_VALUE,
+  DRAW_VALUE,
+  ADVANCED_VALUE,
+} from '@jschess/engine';
+import { evaluate, repValue, mateValue } from './index';
 
 describe('evaluate', () => {
   it('empty board: returns ADVANCED_VALUE (tempo bonus)', () => {

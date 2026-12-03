@@ -6,12 +6,24 @@
  * Wire protocol: @jschess/game's AIRequest/AIResponse.
  */
 /// <reference lib="webworker" />
-import { Position, fromFen, isChecked } from '@jschess/engine';
+import { Position, fromFen, isChecked, sideTag, PieceType } from '@jschess/engine';
 import { Search, probeBook } from '@jschess/ai';
 import type { AIRequest, AIResponse } from '@jschess/game';
 
 const _pos = new Position();
 const _search = new Search(_pos);
+
+/** FEN 解析很宽容，缺将帅也能得到一个「局面」；搜索在那种局面上没有意义。 */
+function hasBothKings(pos: Position): boolean {
+  let red = false;
+  let black = false;
+  for (let sq = 0; sq < 256; sq++) {
+    const pc = pos.squares[sq]!;
+    if (pc === sideTag(0) + PieceType.KING) red = true;
+    else if (pc === sideTag(1) + PieceType.KING) black = true;
+  }
+  return red && black;
+}
 
 /**
  * 开局库只在前 16 手（8 个回合）内使用。
@@ -27,6 +39,7 @@ self.addEventListener('message', async (event: MessageEvent<AIRequest>) => {
   let resp: AIResponse;
   try {
     fromFen(_pos, req.fen, isChecked);
+    if (!hasBothKings(_pos)) throw new Error('invalid position: missing king');
     if (req.plies < BOOK_MAX_PLIES) {
       const bookMv = await probeBook(_pos);
       if (bookMv !== 0) {

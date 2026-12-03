@@ -17,8 +17,15 @@ import { makeMove } from '../primitives/move';
 import { isInFort } from '../primitives/coords';
 import type { Position } from './position';
 
-export function generateMoves(pos: Position): number[] {
-  const moves: number[] = [];
+/**
+ * 生成伪合法着法。
+ *
+ * `out` 给了就复用它（清空后填充），返回同一个数组——搜索每节点都要生成一次，
+ * 复用能省掉大量短命数组。默认仍然新建，调用方无需感知。
+ */
+export function generateMoves(pos: Position, out: number[] = []): number[] {
+  const moves = out;
+  moves.length = 0;
   const sqSelf = sideTag(pos.sdPlayer);
   const sqOpp = oppTag(pos.sdPlayer);
 

@@ -1,66 +1,65 @@
 /**
- * Alpha-beta 搜索引擎。
+ * Search — 对外只暴露「给局面和预算，返回着法」，内部由若干协作者拼起来：
  *
- * Uses iterative deepening, transposition table, null-move pruning,
- * move ordering (hashMove > MVV captures > killers > history), and
- * quiescence search on captures only. Stateless between calls — the
- * caller holds the Position; the Search only owns its hash + history.
+ *   SearchContext（棋盘 + 置换表 + 历史表 + 杀手表 + 时间）
+ *     ├─ alpha-beta.ts   主搜索（PVS / 空着 / LMR / 将军延伸）
+ *     ├─ quiescence.ts   静态搜索（只吃子 + SEE 过滤）
+ *     ├─ move-picker.ts  着法排序
+ *     └─ table.ts        置换表（跨搜索复用，按代淘汰）
+ *
+ * 根节点负责：迭代加深、Aspiration Window、把「整层跑完」的结果提交为 bestMove。
+ * 被硬截止打断的层一律丢弃——宁可少算一层，也不返回半途的分值。
  */
 import {
   MATE_VALUE,
   WIN_VALUE,
-  NULL_OKAY_MARGIN,
-  NULL_SAFE_MARGIN,
   generateMoves,
   isChecked,
-  evaluate,
-  repValue,
-  mateValue,
+  moveDst,
   type Position,
 } from '@jschess/engine';
-import { HashTable, HASH_ALPHA, HASH_BETA, HASH_EXACT } from './hashtable';
-import { MoveSort, HistoryTable } from './movesort';
+import { searchFull } from './alpha-beta';
+import { MAX_PLY, SearchContext } from './context';
+import { MovePicker } from './move-picker';
+import { HASH_BETA, HASH_EXACT } from './table';
+import { mateValue } from '../eval';
 
-const LIMIT_DEPTH = 64;
+const LIMIT_DEPTH = MAX_PLY;
 
-/** 一次搜索的可观测结果，bench / 对比工具据此判断「到底算到了几层」。 */
+/** 一次搜索的可观测结果，bench / 对局工具据此判断「到底算到了几层」。 */
 export interface SearchStats {
-  /** 访问的节点数（_searchFull + _searchQuiet 各算一个）。 */
+  /** 访问的节点数（主搜索 + 静态搜索各算一个）。 */
   readonly nodes: number;
   /** 完整跑完的迭代深度；0 表示一层都没跑完。 */
   readonly depth: number;
-  /** 根节点的分值（走棋方视角）。 */
+  /** 根节点分值（走棋方视角）。 */
   readonly score: number;
   readonly elapsedMs: number;
 }
 
+export interface RootResult {
+  readonly score: number;
+  readonly move: number;
+}
+
 export class Search {
-  private readonly _pos: Position;
-  private readonly _hash = new HashTable();
-  private readonly _history = new HistoryTable();
-  private readonly _killers: Array<[number, number]>;
-  bestMove = 0;
-  private _nodes = 0;
+  private readonly _ctx: SearchContext;
+  private _bestMove = 0;
   private _completedDepth = 0;
   private _score = 0;
   private _elapsedMs = 0;
-  /** 软截止（决定是否再开一层）与硬截止（打断当前层）。 */
-  private _softDeadline = Infinity;
-  private _hardDeadline = Infinity;
-  private _aborted = false;
-  /** 当前这层迭代得到的根着法；只有整层跑完才提交给 bestMove。 */
-  private _rootBest = 0;
 
   constructor(pos: Position) {
-    this._pos = pos;
-    this._killers = [];
-    for (let i = 0; i < LIMIT_DEPTH; i++) this._killers.push([0, 0]);
+    this._ctx = new SearchContext(pos);
   }
 
-  /** 上一次 searchMain 的统计，供 bench / 难度标定使用。 */
+  get bestMove(): number {
+    return this._bestMove;
+  }
+
   get stats(): SearchStats {
     return {
-      nodes: this._nodes,
+      nodes: this._ctx.nodes,
       depth: this._completedDepth,
       score: this._score,
       elapsedMs: this._elapsedMs,
@@ -69,224 +68,143 @@ export class Search {
 
   searchMain(maxDepth: number, millis?: number): number {
     const startedAt = Date.now();
-    this.bestMove = 0;
-    this._nodes = 0;
-    this._completedDepth = 0;
-    this._score = 0;
-    this._aborted = false;
-    this._rootBest = 0;
-    let vl = 0;
+    const ctx = this._ctx;
+    ctx.begin(millis);
+
     const limit = maxDepth || LIMIT_DEPTH;
-    const budget = millis !== undefined && millis > 0 ? millis : Infinity;
-    // 留 10% 收尾余量：宁可少开一层，也别超出玩家能感知的等待
-    this._softDeadline = budget === Infinity ? Infinity : startedAt + budget;
-    // 允许 15% 收尾余量：硬停在毫秒级反而会砍掉快要算完的一层
-    this._hardDeadline = budget === Infinity ? Infinity : startedAt + budget * 1.15;
-    this._hash.clear();
-    this._history.clear();
-    for (let i = 0; i < LIMIT_DEPTH; i++) {
-      this._killers[i]![0] = 0;
-      this._killers[i]![1] = 0;
-    }
-    this._pos.distance = 0;
-    let lastIterationMs = 0;
+    let score = 0;
+
     for (let depth = 1; depth <= limit; depth++) {
-      // 下一层大约要 2 倍时间；宁可恶猜一点——真超了由硬截止兜底，
-      // 而保守跳过会白白浪费剩余的预算（小预算档尤其明显）
-      if (Date.now() + lastIterationMs * 2 >= this._softDeadline) break;
-      const iterationStart = Date.now();
-      this._rootBest = 0;
-      const score = this._searchRoot(depth);
-      // 被打断的层不可信：既不能提交着法，也不能记深度
-      if (this._aborted) break;
-      vl = score;
+      if (!ctx.time.hasRoomForNext()) break;
+
+      ctx.rootBest = 0;
+      const r = this._searchRoot(depth, score);
+
+      // 被打断的层不可信：不提交着法、不记深度
+      if (ctx.aborted) break;
+
+      score = r.score;
       this._completedDepth = depth;
-      this._score = vl;
-      if (this._rootBest !== 0) this.bestMove = this._rootBest;
-      if (vl > WIN_VALUE || vl < -WIN_VALUE) break;
-      lastIterationMs = Date.now() - iterationStart;
-      if (Date.now() >= this._softDeadline) break;
-      this._history.decay();
+      if (r.move !== 0) this._bestMove = r.move;
+
+      if (score > WIN_VALUE || score < -WIN_VALUE) break;
+      ctx.history.decay();
     }
-    // 预算再紧也要给一个能落子的着法：depth 1 都没跑完时 bestMove 会是 0，
-    // 上层（worker / match）会把它当成「引擎坏了」
-    if (this.bestMove === 0) this.bestMove = this._fallbackMove();
+
+    // 预算再紧也要给一个能落子的着法（depth 1 都没跑完时 bestMove 会是 0）
+    if (this._bestMove === 0) this._bestMove = this._fallbackMove();
+
+    this._score = score;
     this._elapsedMs = Date.now() - startedAt;
-    return vl;
+    return score;
+  }
+
+  /**
+   * Aspiration Window：以上一层分值为中心开小窗，失败就加倍放宽。
+   * 大多数局面第一轮就能命中，省下的是 PVS 重新搜索的开销。
+   */
+  private _searchRoot(depth: number, prevScore: number): RootResult {
+    const ctx = this._ctx;
+    let delta = 40;
+    let alpha = depth >= 4 ? prevScore - delta : -MATE_VALUE;
+    let beta = depth >= 4 ? prevScore + delta : MATE_VALUE;
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const r = this._rootWindow(depth, alpha, beta);
+      if (ctx.aborted) return r;
+      if (r.score <= alpha && alpha > -MATE_VALUE) {
+        beta = alpha;
+        alpha = Math.max(-MATE_VALUE, alpha - delta);
+        delta *= 2;
+        continue;
+      }
+      if (r.score >= beta && beta < MATE_VALUE) {
+        beta = Math.min(MATE_VALUE, beta + delta);
+        delta *= 2;
+        continue;
+      }
+      return r;
+    }
+    return this._rootWindow(depth, -MATE_VALUE, MATE_VALUE);
+  }
+
+  private _rootWindow(depth: number, alphaIn: number, beta: number): RootResult {
+    const ctx = this._ctx;
+    const pos = ctx.pos;
+    const key = pos.zobristKey;
+    const lock = pos.zobristLock;
+    const distance = pos.distance;
+
+    const hash = ctx.tt.get(key, lock, depth, alphaIn, beta, distance);
+    const ply = distance & (MAX_PLY - 1);
+    const picker = new MovePicker(
+      pos,
+      {
+        hashMove: hash.mv,
+        killer1: 0,
+        killer2: 0,
+        history: ctx.history,
+        side: pos.sdPlayer,
+      },
+      ctx.movesAt(ply),
+      ctx.scoresAt(ply),
+    );
+
+    let alpha = alphaIn;
+    let bestMove = 0;
+    let bestVl = -MATE_VALUE;
+    let searched = 0;
+    let flag = HASH_BETA;
+
+    for (;;) {
+      const mv = picker.next();
+      if (mv === -1) break;
+
+      const isCapture = pos.squares[moveDst(mv)] !== 0;
+      if (!pos.makeMove(mv, isChecked)) continue;
+      searched++;
+
+      let vl: number;
+      if (searched === 1) {
+        vl = -searchFull(ctx, -beta, -alpha, depth - 1, true);
+      } else {
+        vl = -searchFull(ctx, -alpha - 1, -alpha, depth - 1, true);
+        if (vl > alpha && vl < beta) vl = -searchFull(ctx, -beta, -alpha, depth - 1, true);
+      }
+      pos.undoMakeMove();
+
+      if (ctx.aborted) return { score: bestVl === -MATE_VALUE ? alpha : bestVl, move: bestMove };
+
+      if (vl > bestVl) {
+        bestVl = vl;
+        bestMove = mv;
+        if (vl >= beta) {
+          ctx.tt.set(key, lock, depth, HASH_BETA, vl, mv, distance);
+          if (!isCapture) ctx.history.add(mv, depth, pos.sdPlayer);
+          return { score: vl, move: mv };
+        }
+        if (vl > alpha) {
+          alpha = vl;
+          flag = HASH_EXACT;
+        }
+      }
+    }
+
+    if (searched === 0) return { score: mateValue(pos), move: 0 };
+
+    ctx.tt.set(key, lock, depth, flag, bestVl, bestMove, distance);
+    return { score: bestVl, move: bestMove };
   }
 
   /** 第一个合法着法，作为极端情况下的兜底。 */
   private _fallbackMove(): number {
-    for (const mv of generateMoves(this._pos)) {
-      if (this._pos.makeMove(mv, isChecked)) {
-        this._pos.undoMakeMove();
+    const pos = this._ctx.pos;
+    for (const mv of generateMoves(pos)) {
+      if (pos.makeMove(mv, isChecked)) {
+        pos.undoMakeMove();
         return mv;
       }
     }
     return 0;
-  }
-
-  private _searchRoot(depth: number): number {
-    const pos = this._pos;
-    let alpha = -MATE_VALUE;
-    const beta = MATE_VALUE;
-    const hashResult = this._hash.get(
-      pos.zobristKey,
-      pos.zobristLock,
-      depth,
-      alpha,
-      beta,
-      pos.distance,
-    );
-    const moves = generateMoves(pos);
-    const sort = new MoveSort(
-      moves,
-      pos,
-      hashResult.mv,
-      this._killers[pos.distance]!,
-      this._history.table,
-    );
-    let bestMove = 0;
-    let mv: number;
-    while ((mv = sort.next()) !== -1) {
-      if (!pos.makeMove(mv, isChecked)) continue;
-      const vl = -this._searchFull(-beta, -alpha, depth - 1, false);
-      pos.undoMakeMove();
-      if (vl > alpha) {
-        alpha = vl;
-        bestMove = mv;
-        if (alpha >= beta) break;
-      }
-    }
-    if (bestMove !== 0 && !this._aborted) {
-      this._rootBest = bestMove;
-      this._hash.set(
-        pos.zobristKey,
-        pos.zobristLock,
-        depth,
-        HASH_EXACT,
-        alpha,
-        bestMove,
-        pos.distance,
-      );
-    }
-    return alpha;
-  }
-
-  /** 每 1024 个节点看一次表：这是「不超预算」的唯一保证。 */
-  private _checkTime(): void {
-    if (this._aborted) return;
-    if ((this._nodes & 1023) === 0 && Date.now() >= this._hardDeadline) this._aborted = true;
-  }
-
-  private _searchFull(alphaIn: number, beta: number, depthIn: number, nullOk: boolean): number {
-    this._nodes++;
-    this._checkTime();
-    if (this._aborted) return alphaIn;
-    const pos = this._pos;
-    let alpha = alphaIn;
-    let depth = depthIn;
-    if (depth <= 0) return this._searchQuiet(alpha, beta);
-    const rep = repValue(pos);
-    if (rep !== 0) return rep;
-    const hashResult = this._hash.get(
-      pos.zobristKey,
-      pos.zobristLock,
-      depth,
-      alpha,
-      beta,
-      pos.distance,
-    );
-    if (hashResult.hit) return hashResult.vl;
-    if (nullOk && !pos.inCheck() && pos.distance > 0) {
-      const vlNull = evaluate(pos);
-      if (vlNull >= beta + NULL_OKAY_MARGIN) {
-        pos.nullMove(isChecked);
-        const vl = -this._searchFull(-beta, 1 - beta, depth - 3, false);
-        pos.undoNullMove();
-        if (vl >= beta) {
-          if (vl >= WIN_VALUE) return beta;
-          if (vlNull >= beta + NULL_SAFE_MARGIN) return vl;
-          depth--;
-        }
-      }
-    }
-    const moves = generateMoves(pos);
-    const sort = new MoveSort(
-      moves,
-      pos,
-      hashResult.mv,
-      this._killers[pos.distance]!,
-      this._history.table,
-    );
-    let hashFlag = HASH_ALPHA;
-    let bestMove = 0;
-    let bestVl = -MATE_VALUE;
-    let mv: number;
-    while ((mv = sort.next()) !== -1) {
-      if (!pos.makeMove(mv, isChecked)) continue;
-      const vl = -this._searchFull(-beta, -alpha, depth - 1, true);
-      pos.undoMakeMove();
-      if (vl > bestVl) {
-        bestVl = vl;
-        if (vl >= beta) {
-          hashFlag = HASH_BETA;
-          bestMove = mv;
-          if (pos.squares[mv >> 8]! === 0) {
-            const k = this._killers[pos.distance]!;
-            if (k[0] !== mv) {
-              k[1] = k[0]!;
-              k[0] = mv;
-            }
-          }
-          this._history.add(mv, depth);
-          break;
-        }
-        if (vl > alpha) {
-          hashFlag = HASH_EXACT;
-          alpha = vl;
-          bestMove = mv;
-        }
-      }
-    }
-    if (bestVl === -MATE_VALUE) return mateValue(pos);
-    if (this._aborted) return bestVl;
-    this._hash.set(
-      pos.zobristKey,
-      pos.zobristLock,
-      depth,
-      hashFlag,
-      bestVl,
-      bestMove,
-      pos.distance,
-    );
-    return bestVl;
-  }
-
-  private _searchQuiet(alphaIn: number, beta: number): number {
-    this._nodes++;
-    this._checkTime();
-    if (this._aborted) return alphaIn;
-    const pos = this._pos;
-    let alpha = alphaIn;
-    const rep = repValue(pos);
-    if (rep !== 0) return rep;
-    let vl = evaluate(pos);
-    if (vl >= beta) return vl;
-    if (vl > alpha) alpha = vl;
-    const allMoves = generateMoves(pos);
-    const capMoves = allMoves.filter((mv) => pos.squares[mv >> 8]! !== 0);
-    capMoves.sort((a, b) => (pos.squares[b >> 8]! & 7) - (pos.squares[a >> 8]! & 7));
-    for (const mv of capMoves) {
-      if (!pos.makeMove(mv, isChecked)) continue;
-      const childVl = -this._searchQuiet(-beta, -alpha);
-      pos.undoMakeMove();
-      if (childVl > vl) {
-        vl = childVl;
-        if (vl >= beta) return vl;
-        if (vl > alpha) alpha = vl;
-      }
-    }
-    return vl;
   }
 }
