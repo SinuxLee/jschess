@@ -12,8 +12,7 @@ export interface AIRequest {
 }
 
 export type AIResponse =
-  | { readonly id: number; readonly mv: number }
-  | { readonly id: number; readonly error: string };
+  { readonly id: number; readonly mv: number } | { readonly id: number; readonly error: string };
 
 export function isAIResponse(value: unknown): value is AIResponse {
   if (typeof value !== 'object' || value === null) return false;

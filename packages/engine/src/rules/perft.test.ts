@@ -36,7 +36,11 @@ describe('perft — initial position', () => {
     expect(perft(p, 2)).toBe(1920);
   });
 
-  it('depth 3 matches reference', () => {
-    expect(perft(p, 3)).toBe(79666);
-  }, /* timeout ms */ 30_000);
+  it(
+    'depth 3 matches reference',
+    () => {
+      expect(perft(p, 3)).toBe(79666);
+    },
+    /* timeout ms */ 30_000,
+  );
 });
