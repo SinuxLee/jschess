@@ -8,6 +8,7 @@ import globals from 'globals';
 
 export default [
   js.configs.recommended,
+  ...sveltePlugin.configs['flat/recommended'],
   ...tseslint.configs.recommended,
   {
     files: ['packages/*/src/**/*.ts', 'tools/*/src/**/*.ts'],
@@ -66,13 +67,22 @@ export default [
     }
   },
   {
-    files: ['packages/app/src/**/*.{ts,svelte}'],
+    // svelte-eslint-parser 1.x 只处理 .svelte；.ts 交给 tseslint 的默认块，
+    // 混在同一个 files 里会让 .ts 被 svelte 解析器当成模板（v0.43 才自动分流）
+    files: ['packages/app/src/**/*.svelte'],
     plugins: { svelte: sveltePlugin },
     languageOptions: {
       parser: svelteParser,
       parserOptions: { parser: tseslint.parser },
       globals: { ...globals.browser }
+    },
+    rules: {
+      'svelte/no-unused-svelte-ignore': 'error'
     }
+  },
+  {
+    files: ['packages/app/src/**/*.ts'],
+    languageOptions: { globals: { ...globals.browser } }
   },
   {
     ignores: ['**/dist/**', '**/node_modules/**', '**/*.test.ts']
