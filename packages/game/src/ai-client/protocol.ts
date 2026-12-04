@@ -14,6 +14,16 @@ export interface AIRequest {
    * 数不出步数（FEN 的计数器是写死的），所以由 game 层带过来。
    */
   readonly plies: number;
+  /**
+   * 深度上限（0 = 不限）。低难度必须卡深度：只卡时间的话，
+   * 快机器上入门档也会下出专业档的棋，玩家感到「难度没区别」。
+   */
+  readonly maxDepth?: number;
+  /**
+   * `ponder` = 人类回合的「预热请求」：只把结果留在置换表里，调用方忽略返回值。
+   * 不预测具体着法、也不缓存着法，所以不存在「返回过期着法」的风险。
+   */
+  readonly purpose?: 'ponder';
 }
 
 export type AIResponse =

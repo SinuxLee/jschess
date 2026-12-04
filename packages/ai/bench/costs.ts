@@ -5,7 +5,6 @@
 import { Position, fromFen, isChecked, generateMoves, moveDst } from '@jschess/engine';
 import { evaluate } from '../src/eval';
 import { repValue } from '../src/eval';
-import { seeScore } from '../src/search/see';
 import { Search } from '../src/search';
 
 const MID = '2bakcb2/1n1C1R3/9/4C4/2p1p1p2/9/2N6/6n2/3pAp1r1/4K3c w - - 0 1';
@@ -41,18 +40,11 @@ for (const [label, fen] of [
   );
   const tEval = bench('evaluate', 200_000, () => void evaluate(pos));
   const tRep = bench('repValue', 200_000, () => void repValue(pos));
-  const caps = legal.filter((m) => pos.squares[moveDst(m)] !== 0);
-  const cap = caps[0] ?? legal[0]!;
-  const tSee = caps.length
-    ? bench('seeScore（一个吃子）', 50_000, () => void seeScore(pos, cap))
-    : 0;
 
   console.log(
     `\n单节点估算：生成 ${tGen.toFixed(2)} + ${legal.length} 手 ×（走子 ${tMake.toFixed(2)} + 排序分摊）≈ ${(tGen + legal.length * tMake).toFixed(1)} µs`,
   );
-  console.log(
-    `叶子：evaluate ${tEval.toFixed(2)} + repValue ${tRep.toFixed(2)} + 吃子 SEE ${tSee.toFixed(2)}`,
-  );
+  console.log(`叶子：evaluate ${tEval.toFixed(2)} + repValue ${tRep.toFixed(2)}`);
   console.log(
     `平均分支 ${legal.length}，理论上限 ≈ ${Math.round(1e6 / (tGen + legal.length * tMake))} kNPS`,
   );

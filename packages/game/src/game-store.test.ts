@@ -4,7 +4,7 @@ import { GamePhase } from './state';
 import { AIWorkerClient } from './ai-client/worker-client';
 import type { AITransport } from './ai-client/transport';
 import type { AIRequest, AIResponse } from './ai-client/protocol';
-import { makeCoord, makeMove } from '@jschess/engine';
+import { Position, fromFen, generateMoves, isChecked, makeCoord, makeMove } from '@jschess/engine';
 
 class AlwaysMv implements AITransport {
   private _handler: ((r: AIResponse) => void) | null = null;
@@ -550,5 +550,46 @@ describe('GameStore 复盘', () => {
     expect(store.reviewing).toBe(false);
     expect(store.isOver).toBe(false);
     expect(store.state.plies).toBe(0);
+  });
+});
+
+describe('人类回合预热（ponder）', () => {
+  it('AI 走完之后会发一个 purpose=ponder 的请求，且不影响状态', async () => {
+    const sent: AIRequest[] = [];
+    const handler: { fn: ((r: AIResponse) => void) | null } = { fn: null };
+    const transport: AITransport = {
+      send(req) {
+        sent.push(req);
+        // 回一个**合法**着法，否则 store 会当作非法着法回退
+        const p = new Position();
+        fromFen(p, req.fen, isChecked);
+        const mv = generateMoves(p).find((m) => p.makeMove(m, isChecked)) ?? 0;
+        queueMicrotask(() => handler.fn?.({ id: req.id, mv }));
+      },
+      onMessage(h) {
+        handler.fn = h;
+        return () => {
+          handler.fn = null;
+        };
+      },
+      close() {
+        handler.fn = null;
+      },
+    };
+    const store = new GameStore({ ai: new AIWorkerClient(transport), mode: 1 });
+    // 预热只在「预算够」时开：入门档 60ms × 0.3 = 18ms，太小，跳过；这里用专业档
+    store.setLevel(2);
+
+    // 模式 1：电脑先走。触发一次 AI 落子，然后轮到人类 → 应该预热
+    await store.triggerAIResponse();
+    const pliesAfterAi = store.state.plies;
+    await Promise.resolve();
+
+    const ponders = sent.filter((r) => r.purpose === 'ponder');
+    expect(ponders).toHaveLength(1);
+    expect(ponders[0]!.plies).toBe(pliesAfterAi);
+    // 预热不该推进棋局
+    expect(store.state.plies).toBe(pliesAfterAi);
+    expect(store.state.phase).toBe(GamePhase.IDLE);
   });
 });

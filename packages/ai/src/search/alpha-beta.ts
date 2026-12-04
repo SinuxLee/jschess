@@ -20,6 +20,14 @@ import { searchQuiescence } from './quiescence';
 import { HASH_ALPHA, HASH_BETA, HASH_EXACT } from './table';
 
 /**
+ * 剪枝的「分差折扣」。**单位是评估量级的子力分**：兵 30、马炮 95、车 200。
+ * 这里全部按「每层 × 1.5 个兵」配，别照搬 Stockfish 的数值（那边兵是 100）。
+ */
+const REVERSE_FUTILITY_MARGIN = 45;
+const RAZOR_MARGIN = 120;
+const FUTILITY_MARGIN = 60;
+
+/**
  * 全窗口搜索。
  *
  * 返回值是「走棋方视角」的分值。被 `ctx.aborted` 打断时返回的是不可信值，
@@ -54,9 +62,23 @@ export function searchFull(
 
   let alpha = alphaIn;
 
-  // 空着裁剪：自己先不动，看对方能不能撑住
+  // 不在被将时才谈「这个局面大概值多少」——被将时的静态分没有意义
+  const staticEval = inCheck ? -MATE_VALUE : evaluate(pos, alphaIn, beta);
+
+  // 静态空着（reverse futility）：分已经高过 beta 一大截，且层数不深，直接返回。
+  // 比空着裁剪便宜得多——不用真的走一步再造一个节点出来。
+  if (!inCheck && depth <= 5 && staticEval - REVERSE_FUTILITY_MARGIN * depth >= beta) {
+    return staticEval;
+  }
+
+  // razoring：分远低于 alpha，先做一次静态搜索看看有没有救，没救就直接认输
+  if (!inCheck && depth <= 2 && staticEval + RAZOR_MARGIN * depth < alphaIn) {
+    const vl = searchQuiescence(ctx, alphaIn, alphaIn + 1);
+    if (vl < alphaIn) return vl;
+  }
+
+  // 空着裁剪：自己先不动，看对方能不能撑住（用上面已经算好的 staticEval）
   if (nullOk && !inCheck && distance > 0) {
-    const staticEval = evaluate(pos);
     if (staticEval >= beta + NULL_OKAY_MARGIN) {
       pos.nullMove(isChecked);
       const vl = -searchFull(ctx, -beta, 1 - beta, depth - 3, false);
@@ -72,12 +94,15 @@ export function searchFull(
 
   const ply = distance & (MAX_PLY - 1);
   const side = pos.sdPlayer;
+  const stack = pos.moveStack;
+  const prevMove = stack[stack.length - 1]!.mv;
   const picker = new MovePicker(
     pos,
     {
       hashMove: hashResult.mv,
       killer1: ctx.killers.first(ply, side),
       killer2: ctx.killers.second(ply, side),
+      counterMove: ctx.counter.get(prevMove, side),
       history: ctx.history,
       side,
     },
@@ -85,16 +110,37 @@ export function searchFull(
     ctx.scoresAt(ply),
   );
 
+  // 唯一应将：被将且只有一条退路，把它算深一层。
+  // 象棋里「唯一解」几乎总是战术要点（弃子、垫将、移帅后反将），漏一手就崩。
+  if (inCheck && picker.length === 1 && depth < MAX_PLY - 2) depth++;
+
   let flag = HASH_ALPHA;
   let bestVl = -MATE_VALUE;
   let bestMove = 0;
   let searched = 0;
 
+  let quietSearched = 0;
   for (;;) {
     const mv = picker.next();
     if (mv === -1) break;
 
     const isCapture = pos.squares[moveDst(mv)] !== 0;
+    // futility：浅层、安静着法、分已经明显不够 → 不必搜（吃子除外）
+    if (
+      depth <= 3 &&
+      !inCheck &&
+      !isCapture &&
+      searched > 0 &&
+      staticEval + FUTILITY_MARGIN * depth <= alpha
+    ) {
+      continue;
+    }
+    // LMP：浅层安静着法搜够一定数量就停。放在走子**之前**判断，省掉一次
+    // makeMove/undo；代价是「将军的安静着法」也会被算进去，所以只在 depth<=2 用。
+    if (depth <= 2 && !inCheck && !isCapture && searched > 0) {
+      quietSearched++;
+      if (quietSearched > 4 + depth * 4) continue;
+    }
     if (!pos.makeMove(mv, isChecked)) continue;
     searched++;
     // makeMove 已经把「对方是否被将军」算进 moveStack，这里取用是免费的。
@@ -130,6 +176,7 @@ export function searchFull(
         if (!isCapture) {
           ctx.killers.add(ply, side, mv);
           ctx.history.add(mv, depth, side);
+          ctx.counter.add(prevMove, mv, side);
         }
         ctx.tt.set(key, lock, depth, HASH_BETA, vl, mv, distance);
         return vl;

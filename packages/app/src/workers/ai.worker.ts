@@ -47,7 +47,7 @@ self.addEventListener('message', async (event: MessageEvent<AIRequest>) => {
         return;
       }
     }
-    _search.searchMain(64, req.millis);
+    _search.searchMain(req.maxDepth ?? 64, req.millis);
     if (_search.bestMove === 0) {
       resp = { id: req.id, error: 'no best move' };
     } else {

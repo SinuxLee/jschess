@@ -5,36 +5,54 @@
  * 重复局面判罚、将死距离。规则包只该回答「什么着法合法」，不该回答「这个局面值几分」。
  *
  * 约定：所有分值都是**走棋方视角**，正数表示走棋方占优。
+ *
+ * 评估分三层，按成本从低到高：
+ *   1. 子力 + 位置表（`Position` 增量维护的 vlRed / vlBlack）—— 白给；
+ *   2. 结构项（士象 / 双车 / 过河兵，读增量计数）—— O(1)；
+ *   3. 王安全（要扫将帅周围）—— 贵，由懒评价决定算不算。
  */
 import { MATE_VALUE, DRAW_VALUE, ADVANCED_VALUE, WIN_VALUE, type Position } from '@jschess/engine';
-import { PIECE_VALUES } from './material';
 import { endgameTerm } from './endgame';
+import { PIECE_VALUES } from './material';
 import { phaseOf, weightsOf } from './phase';
-import { positionTerms } from './terms';
+import { kingSafetyDiff } from './safety';
+import { structureTerm } from './terms';
+
+/**
+ * 王安全的影响上限（`safety.ts` 里钳到 ±60）。懒评价用它判断「跳过它会不会
+ * 改变结论」：只有分值落在窗口 ±LAZY_MARGIN 内才真的去算。
+ *
+ * 两个数必须同步：余量比钳位小就是**不健全**的——同一局面在不同窗口下会得到
+ * 不同的分，搜索会因此抖动。
+ */
+const LAZY_MARGIN = 60;
 
 /**
  * 静态评估。
  *
- * 三个来源：子力 + 位置表（`Position` 增量维护的 vlRed/vlBlack），加上
- * **只在残局启用**的位置项与残局知识。
- *
- * 为什么残局才启用：位置项要扫全盘 90 格，叶子节点上调用一次就吃掉约 1/4 的
- * 节点吞吐，实测会让开局少算一层——少一层比「多几个倾向分」亏得多。
- * 残局盘面稀疏、搜索分支少，扫盘成本低，而残局知识（赢不了 / 必胜）恰恰
- * 是子力表看不出来的部分。
+ * `alpha` / `beta` 只用于懒评价——传窗口进来时，分值已经远离窗口就跳过王安全。
+ * 不传（分析、bench、测试）就老老实实全算。
  */
-export function evaluate(pos: Position): number {
-  const diff = pos.sdPlayer === 0 ? pos.vlRed - pos.vlBlack : pos.vlBlack - pos.vlRed;
-  const basic = diff + ADVANCED_VALUE;
+export function evaluate(
+  pos: Position,
+  alpha: number = -MATE_VALUE,
+  beta: number = MATE_VALUE,
+): number {
+  const weights = weightsOf(phaseOf(pos));
+  const structDiff = weights.struct * (structureTerm(pos, 0) - structureTerm(pos, 1));
+  const endDiff = weights.endgame * (endgameTerm(pos, 0) - endgameTerm(pos, 1));
+  const baseDiff = pos.vlRed - pos.vlBlack + structDiff + endDiff;
 
-  if (phaseOf(pos) !== 'endgame') return basic === 0 ? DRAW_VALUE : basic;
+  // 走棋方视角
+  const sign = pos.sdPlayer === 0 ? 1 : -1;
+  let vl = sign * baseDiff + ADVANCED_VALUE;
 
-  const weights = weightsOf('endgame');
-  const terms = positionTerms(pos, weights.safety);
-  const red = pos.vlRed + weights.terms * terms.red + weights.endgame * endgameTerm(pos, 0);
-  const black = pos.vlBlack + weights.terms * terms.black + weights.endgame * endgameTerm(pos, 1);
-  const endgameDiff = Math.round(red - black);
-  const vl = (pos.sdPlayer === 0 ? endgameDiff : -endgameDiff) + ADVANCED_VALUE;
+  // 懒评价：baseDiff 已经离窗口足够远，加上王安全也翻不过来，就别扫了
+  if (vl < beta + LAZY_MARGIN && vl > alpha - LAZY_MARGIN) {
+    vl += sign * weights.safety * kingSafetyDiff(pos);
+    vl = Math.round(vl);
+  }
+
   return vl === 0 ? DRAW_VALUE : vl;
 }
 

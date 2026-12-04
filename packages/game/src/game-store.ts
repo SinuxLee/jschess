@@ -24,8 +24,29 @@ import { AIWorkerClient } from './ai-client/worker-client';
 
 const INITIAL_FEN = 'rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1';
 
+/**
+ * 三档难度的「时间 + 深度」双约束，下标与 Level 对齐。
+ *
+ * 只卡时间是不够的：同一档在快机器上会算到更深，玩家换台电脑就觉得难度变了。
+ * 加上深度上限后，难度是**可复现**的；时间上限只是防止慢机器卡太久。
+ */
+export interface AILimit {
+  readonly millis: number;
+  readonly depth: number;
+}
+
+export const AI_LIMITS: readonly [AILimit, AILimit, AILimit] = [
+  { millis: 60, depth: 6 }, // 入门：能看到一步吃子和简单杀
+  { millis: 400, depth: 12 }, // 业余：中局战术基本不漏
+  { millis: 1600, depth: 32 }, // 专业：只受时间限制
+];
+
 /** 三档难度的思考预算（ms），下标与 Level 对齐。 */
-export const AI_MILLIS: readonly [number, number, number] = [60, 400, 1600];
+export const AI_MILLIS: readonly [number, number, number] = [
+  AI_LIMITS[0].millis,
+  AI_LIMITS[1].millis,
+  AI_LIMITS[2].millis,
+];
 
 /** 开局 FEN，下标与 Handicap 对应：0=不让子 1=让左马 2=让双马 3=让九子。 */
 export const STARTUP_FEN: readonly [string, string, string, string] = [
@@ -259,7 +280,12 @@ export class GameStore {
    * 三档对应大约 d4 / d6 / d7。
    */
   get aiMillis(): number {
-    return AI_MILLIS[this._level];
+    return AI_LIMITS[this._level].millis;
+  }
+
+  /** 当前难度对应的搜索深度上限。 */
+  get aiDepth(): number {
+    return AI_LIMITS[this._level].depth;
   }
 
   // --- actions -----------------------------------------------------------
@@ -321,7 +347,7 @@ export class GameStore {
     const fen = toFen(this._pos);
     let mv: number;
     try {
-      mv = await this._ai.request(fen, millis, this._plies);
+      mv = await this._ai.request(fen, millis, this._plies, this.aiDepth);
     } catch (err) {
       this._transition(GamePhase.IDLE);
       throw err;
@@ -345,7 +371,24 @@ export class GameStore {
     this._notations.push(notation);
     this._emitMoveEvents(mv, captured !== 0);
     this._transition(GamePhase.IDLE);
+    this._ponderIfHumanTurn();
     return true;
+  }
+
+  /**
+   * 人类回合「预热」：用一小段预算先把当前局面算一遍，把结果留在置换表里。
+   *
+   * 人类走了 AI 主变上的那一手时，AI 下一手能直接多算一层（实测均衡局面
+   * 3 个里 2 个 +1 层，节点数不增）。**不缓存着法**，所以不会出现「返回过期着法」；
+   * 预算封顶 300ms，人类手快时最多多等这么久。
+   */
+  private _ponderIfHumanTurn(): void {
+    if (this.isOver || this.shouldAIMove() || this._computer === 2) return;
+    const millis = Math.min(300, Math.round(this.aiMillis * 0.3));
+    if (millis < 20) return;
+    void this._ai
+      .request(toFen(this._pos), millis, this._plies, 0, 'ponder')
+      .catch(() => undefined);
   }
 
   /**

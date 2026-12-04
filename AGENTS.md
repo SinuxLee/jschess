@@ -157,8 +157,17 @@ Zobrist golden 这类可回归断言，别只写"走一步不报错"。
 - 终局判定集中在 `engine/rules/outcome.ts`（将死 / 困毙 / 长将 / 重复和棋）。
   `GameStore.isOver` 为 true 后 `shouldAIMove()` 与 `applyHumanMove` 都拒绝，
   悔棋/跳步清除。新增终局类型要同时改 `adjudicate` 与 `Toast.svelte` 的文案。
-- 评估项（`ai/eval/terms.ts`）**只在残局启用**：它要扫全盘 90 格，叶子上调用会把
-  NPS 砍掉约 1/4，实测让开局少算一层，净亏。别顺手在中局打开。
+- 评估分三层：子力+位置表（免费）、结构项（读 `pieceCount`/`crossedPawns`，O(1)）、
+  王安全（扫将帅周围，贵）。**贵的部分必须走懒评价**（`evaluate(pos, alpha, beta)` 传窗口），
+  否则会退回到「为了算位置项而少算一层」的老路。给 `evaluate` 加新项时，
+  先问「能不能用增量计数表达」。
+- **排序里不要用 SEE**：实测占搜索总耗时 38.5%，换来的排序质量补不回开销；
+  pure MVV-LVA 能让中局 1 秒从 d9 涨到 d11。qsearch 用 delta 剪枝兜底。
+- `generateEvasions` 的落点许可表必须包含**炮架的来源格**：挪走炮架同样解将，
+  漏了会把「有解」判成将死（`movegen.test.ts` 有 150 个局面的逐一比对）。
+- LMP 放在 `makeMove` **之前**判断：省一次走子/回退；代价是会把「将军的安静着法」
+  也算进配额，所以只在 `depth <= 2` 用。futility 必须在 `searched > 0` 之后才生效，
+  否则一个节点可能一步都不搜、被当成将死。
 - LMR 不要 reduce **将军的安静着法**（`pos.inCheck()` 在 makeMove 后是免费的）。
   象棋的杀法几乎都藏在将军里，减深会直接漏杀。
 - 置换表跨搜索复用（按「代」淘汰），但**搜索被中止时整表清掉**：中止子树的分值

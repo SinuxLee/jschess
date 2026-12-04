@@ -2,29 +2,31 @@
  * 着法选择器：按「越可能剪枝的越先出」排序，惰性出子（每次取当前最优，O(n)）。
  *
  * 分层（分越高越先出）：
- *   hash 着法 > 净赚的吃子 > killer 1/2 > 安静着法（history） > 亏子吃子
+ *   hash 着法 > 吃子（MVV-LVA）> killer 1/2 > 安静着法（history）
  *
- * 与旧实现（MoveSort）的区别：
- *   - 吃子用简化 SEE 分档，亏子的吃子排到最后，而不是一律「吃子优先」；
- *   - killer / history 按走棋方分开；
- *   - 不需要一次排好序，减少一半比较。
+ * **排序不再调用 SEE。** 实测（v0.8.0，中局 d7）SEE 每个吃子 1.2~2.2µs，
+ * 一趟搜索里被调用 3.5 万次，占搜索总耗时 38.5%；而它换来的排序质量补不回
+ * 这笔开销——换成纯 MVV-LVA 后中局 1 秒从 d9 涨到 d11。
+ * 「别去搜明显亏子的吃子」这件事交给 qsearch 的 delta 剪枝与主搜索的窗口判断。
  */
-import { generateMoves, moveDst, type Position } from '@jschess/engine';
+import { generateEvasions, generateMoves, moveDst, moveSrc, type Position } from '@jschess/engine';
 import { PIECE_VALUES } from '../eval/material';
 import type { HistoryTable } from './history';
-import { seeScore } from './see';
 
 /** 分档常量，留足间距让同档内还能按子力/经验值细分。 */
 const SCORE_HASH = 1 << 30;
-const SCORE_GOOD_CAPTURE = 1 << 20;
+const SCORE_CAPTURE = 1 << 20;
 const SCORE_KILLER_1 = 1 << 19;
 const SCORE_KILLER_2 = 1 << 18;
-const SCORE_QUIET_MAX = 1 << 17;
+const SCORE_COUNTER = 1 << 17;
+const SCORE_QUIET_MAX = 1 << 16;
 
 export interface MovePickerOptions {
   readonly hashMove: number;
   readonly killer1: number;
   readonly killer2: number;
+  /** 「对方上一步这么走后，我通常这么回」——没有就传 0。 */
+  readonly counterMove?: number;
   readonly history: HistoryTable;
   readonly side: number;
 }
@@ -39,7 +41,9 @@ export class MovePicker {
    * 不给就自己建，方便测试。
    */
   constructor(pos: Position, opts: MovePickerOptions, moves: number[] = [], scores: number[] = []) {
-    generateMoves(pos, moves);
+    // 被将时全部合法着法都是应将——用专用生成器能少生成 3/4 的候选
+    if (pos.inCheck()) generateEvasions(pos, moves);
+    else generateMoves(pos, moves);
     this._moves = moves;
     this._scores = scores;
     this._scores.length = moves.length;
@@ -55,9 +59,11 @@ export class MovePicker {
       }
 
       if (target !== 0) {
+        // MVV-LVA：先吃大子；同价值时用便宜的子去吃（「兵吃车」排最前）。
+        // 用排序量级的子力值（车 90）就够，不必上评估量级。
         const victim = PIECE_VALUES[target & 7] ?? 0;
-        const see = seeScore(pos, mv);
-        this._scores[i] = see >= 0 ? SCORE_GOOD_CAPTURE + victim * 16 + see : 1 + victim;
+        const attacker = PIECE_VALUES[pos.squares[moveSrc(mv)]! & 7] ?? 0;
+        this._scores[i] = SCORE_CAPTURE + victim * 16 - attacker;
         continue;
       }
 
@@ -67,6 +73,10 @@ export class MovePicker {
       }
       if (mv === opts.killer2) {
         this._scores[i] = SCORE_KILLER_2;
+        continue;
+      }
+      if (mv === opts.counterMove) {
+        this._scores[i] = SCORE_COUNTER;
         continue;
       }
 

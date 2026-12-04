@@ -5,6 +5,7 @@
  * 搜索函数只接收它（`searchFull(ctx, ...)`），方便单测与以后换实现。
  */
 import type { Position } from '@jschess/engine';
+import { CounterMoveTable } from './counter';
 import { HistoryTable } from './history';
 import { KillerTable } from './killers';
 import { TranspositionTable } from './table';
@@ -20,6 +21,7 @@ export class SearchContext {
   readonly pos: Position;
   readonly tt = new TranspositionTable();
   readonly history = new HistoryTable();
+  readonly counter = new CounterMoveTable();
   readonly killers = new KillerTable(MAX_PLY);
   readonly time = new TimeManager();
 

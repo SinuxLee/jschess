@@ -14,8 +14,8 @@ export const OPENING_MIN = 1650;
 export const MIDDLEGAME_MIN = 850;
 
 export interface PhaseWeights {
-  /** 机动性 / 兵型 / 协同的总权重。 */
-  readonly terms: number;
+  /** 结构项（士象 / 双车 / 过河兵）权重。 */
+  readonly struct: number;
   /** 王安全权重。 */
   readonly safety: number;
   /** 残局知识权重。 */
@@ -23,14 +23,15 @@ export interface PhaseWeights {
 }
 
 /**
- * 权重刻意压低：位置项的量级能到 ±100，若按 1.0 计入就和「半个车」等价，
- * 实测会盖过子力判断（对基线 -200 Elo）。现在整体约打三折，只作为
- * 「子力接近时的倾向」，让搜索仍然是主要决策者。
+ * 权重按「这一项在这个阶段值多少钱」来配：
+ *   - 结构项量级只有 ±40，全阶段按 1.0 计入也只有半个兵，不会盖过子力；
+ *   - 王安全在开局/中局最重要（一个士象的缺口常常决定攻杀成不成），残局降权；
+ *   - 残局知识只在残局有意义（开局谈「单车能不能胜士象全」是废话）。
  */
 const WEIGHTS: Readonly<Record<Phase, PhaseWeights>> = {
-  opening: { terms: 0.2, safety: 0.3, endgame: 0 },
-  middlegame: { terms: 0.35, safety: 0.35, endgame: 0.1 },
-  endgame: { terms: 0.4, safety: 0.15, endgame: 0.45 },
+  opening: { struct: 0.8, safety: 1, endgame: 0 },
+  middlegame: { struct: 1, safety: 1, endgame: 0.4 },
+  endgame: { struct: 1.2, safety: 0.6, endgame: 1 },
 };
 
 export function phaseOf(pos: Position): Phase {

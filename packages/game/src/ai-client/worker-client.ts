@@ -25,14 +25,27 @@ export class AIWorkerClient {
     this._unsubscribe = transport.onMessage((resp) => this._onResponse(resp));
   }
 
-  request(fen: string, millis: number, plies = 0): Promise<number> {
+  request(
+    fen: string,
+    millis: number,
+    plies = 0,
+    maxDepth = 0,
+    purpose?: 'ponder',
+  ): Promise<number> {
     if (this._closed) {
       const err: GameError = { kind: 'WorkerCrashed', message: 'transport closed' };
       return Promise.reject(err);
     }
 
     const id = this._nextId++;
-    const req: AIRequest = { id, fen, millis, plies };
+    const req: AIRequest = {
+      id,
+      fen,
+      millis,
+      plies,
+      ...(maxDepth > 0 ? { maxDepth } : {}),
+      ...(purpose ? { purpose } : {}),
+    };
 
     return new Promise<number>((resolve, reject) => {
       const timer = setTimeout(

@@ -35,6 +35,18 @@ export class Position {
   readonly squares: Uint8Array = new Uint8Array(256);
   vlRed = 0;
   vlBlack = 0;
+  /** 帅/将所在格；-1 表示盘上没有。增量维护，省掉 isChecked 每节点扫盘找帅。 */
+  kingRed = -1;
+  kingBlack = -1;
+  /**
+   * 每种棋子（`侧 * 7 + 类型`）的数量，增量维护。
+   *
+   * 评估要「缺士象 / 双车 / 过河兵」这类知识，扫全盘 90 格在叶子上太贵
+   * （实测 NPS 掉 1/4）。这些量在走子时顺手维护，评估就是几次数组读取。
+   */
+  readonly pieceCount = new Int8Array(16);
+  /** 过河兵数量（红方 y<=7、黑方 y>=8）。 */
+  readonly crossedPawns = new Int8Array(2);
   zobristKey = 0;
   zobristLock = 0;
   distance = 0;
@@ -46,6 +58,21 @@ export class Position {
   addPiece(sq: number, pc: number, isDel: boolean): void {
     this.squares[sq] = isDel ? 0 : pc;
     const pcIdx = zobristPcIdx(pc);
+
+    const side = pc < 16 ? 0 : 1;
+    const type = pc & 7;
+    // KING：红 8..15、黑 16..23，用 pc < 16 区分
+    if (type === 0) {
+      if (side === 0) this.kingRed = isDel ? -1 : sq;
+      else this.kingBlack = isDel ? -1 : sq;
+    }
+
+    const d = isDel ? -1 : 1;
+    this.pieceCount[side * 7 + type] = this.pieceCount[side * 7 + type]! + d;
+    if (type === 6) {
+      const y = sq >> 4;
+      if (side === 0 ? y <= 7 : y >= 8) this.crossedPawns[side] = this.crossedPawns[side]! + d;
+    }
 
     if (pc < 16) {
       const typeIdx = pc - 8;
@@ -161,6 +188,10 @@ export class Position {
     this.squares.fill(0);
     this.vlRed = 0;
     this.vlBlack = 0;
+    this.kingRed = -1;
+    this.kingBlack = -1;
+    this.pieceCount.fill(0);
+    this.crossedPawns.fill(0);
     this.zobristKey = 0;
     this.zobristLock = 0;
   }
