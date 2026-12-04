@@ -14,7 +14,8 @@
     "typecheck": "tsc --build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "bench": "bun run bench/bench.ts"
+    "bench": "bun run bench/bench.ts",
+    "costs": "bun run bench/costs.ts"
   },
   "dependencies": {
     "@jschess/engine": "workspace:*"

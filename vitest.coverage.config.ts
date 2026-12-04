@@ -22,6 +22,8 @@ export default defineConfig({
       exclude: [
         '**/*.test.ts',
         '**/test-utils/**',
+        // bench / costs 是本地测量脚本，不被任何测试 import；算进覆盖率只会稀释分母
+        '**/bench/**',
         '**/index.ts',
         'packages/app/src/main.ts',
         'packages/game/src/ai-client/transport.ts',
